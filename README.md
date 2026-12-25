@@ -86,6 +86,13 @@ Every cloud is simulated in 3D. Based on **Volumetric Drift Smoke 2.3 by robin00
 2. Download the zip from Releases and unpack it.
 3. Run `INSTALL.bat`. If it cannot find the game, drag the game folder into the window.
 
+**Install by hand**
+1. Close the game.
+2. Download `Fluid_Smoke_Dynamics_4.1.3_files_only.zip` from Releases and unpack it.
+3. Place both `.asi` files in your VISE plugins folder: `Vodka\bin\plugins`.
+4. Optional, for the recommended settings: put `Fluid Smoke Dynamics.ini` in the same folder. It replaces your own settings if you have any.
+5. Start the game.
+
 The settings are in the VISE menu, under Extensions & Custom Menus. Game running slow? Start with **Performance Preset** on the Simple page.
 
 ## Good to know
