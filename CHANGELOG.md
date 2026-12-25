@@ -186,4 +186,4 @@ Checked against photos and video frames of real tire smoke:
 - More realistic look (curls instead of balls), gradual build-up, smoke that rolls with the tire.
 
 ## 2.0
-- First version: volumetric simulation connected to LMB's DLSS, stock smoke removed.
+- First version: volumetric simulation connected to the launcher's DLSS, stock smoke removed.

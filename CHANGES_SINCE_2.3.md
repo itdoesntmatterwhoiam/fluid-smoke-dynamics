@@ -80,5 +80,5 @@ Fluid Smoke Dynamics is based on Volumetric Drift Smoke 2.3 by robin00795. The c
 - Light from things off screen is only remembered for a while, and the sun's path is approximate.
 - The beam of a headlight has the same shape for every car, so matrix lights don't show their pattern in the smoke.
 - Under a roof, the direction of the sun can be wrong. Smoke in the roof's shade is then lit like smoke in the sun.
-- Made and tested on Vodka. This version has not been tried on LMB yet.
+- Built on and for Vodka. Not tested on LMB, but it should work.
 - It still needs an NVIDIA RTX card with DLSS and Ray Reconstruction on.

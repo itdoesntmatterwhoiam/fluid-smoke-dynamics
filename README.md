@@ -1,5 +1,7 @@
 # Fluid Smoke Dynamics 4.1.3
 
+**Built on and for Vodka.**
+
 ## What this mod adds
 
 - **Light that shines into the smoke:** sun, sky, headlights, flashlights and neon underglow, each in its own color
@@ -75,7 +77,7 @@ Every cloud is simulated in 3D. Based on **Volumetric Drift Smoke 2.3 by robin00
 [Every change since 2.3](CHANGES_SINCE_2.3.md) · [Version history](CHANGELOG.md) · [Sources on smoke and light](docs/smoke_research.md)
 
 ## You need
-- Vodka or LMB 0.8.1 or later, with VISE. Made and tested on Vodka; this version has not been tried on LMB yet.
+- **Vodka 0.8.1 or later, with VISE**
 - An NVIDIA RTX card
 - DLSS and Ray Reconstruction turned on in the game's options
 
@@ -87,6 +89,7 @@ Every cloud is simulated in 3D. Based on **Volumetric Drift Smoke 2.3 by robin00
 The settings are in the VISE menu, under Extensions & Custom Menus. Game running slow? Start with **Performance Preset** on the Simple page.
 
 ## Good to know
+- Not tested on LMB, but it should work.
 - Drive straight for a few seconds first, so the mod can measure how your wheels turn.
 - Other cars smoke up to about 65 m away. Their smoke is softer when they are farther from your car.
 - The color and strength of headlights are measured, but the shape of the beam is the same for every car. Matrix lights don't show their pattern in the smoke.
