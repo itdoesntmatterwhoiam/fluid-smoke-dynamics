@@ -1,15 +1,189 @@
 # Changelog
 
+## 4.1.3
+
+- Smoke under a roof, like at a gas station, is no longer brighter than smoke in the open sun. The direction of the sun was sometimes found far too low there, and that made its light several times too strong. The time of day now sets how low the sun can stand.
+- Puddles no longer make the sunlight on the smoke too strong. Ground that is in the sun and mirrors the sky as well counts little when the sun is measured.
+
+## 4.1.2
+
+- The smoke no longer takes on the color of car paint. Light is no longer measured on vehicles, chrome, glass and other shiny surfaces, only on the road and on plain walls. What such surfaces mirror is tinted, and no calculation takes that out.
+- No more upright streaks in the smoke near damp or shiny ground. Puddles that mirror the sky were taken for spots in the sun, and the gaps between them were drawn out into long stripes of shade. Under a roof, the roof now decides how high the shade reaches, not the car or the post below it.
+- Smoke under a car and in its wheel arches gets only the light from the sky that comes in there. It used to shine behind the dark sill with a hard, straight edge.
+
+## 4.1.1
+
+- Much less time on the game's script thread. Checking the wheel data took milliseconds in the game's huge memory blocks; now it takes the same short time everywhere. Looking for the game in memory at the start runs in the background.
+- Walls, roofs and openings are no longer given up on because the time for them had run out before a single check was made.
+- Traffic that only brakes or drives off no longer smokes. The game turns the wheels of such cars all alike and a little late. Real wheelspin, locked wheels and slides still smoke.
+
+## 4.1
+Tires
+- Scooters no longer smoke while they ride. The mod learns the real size of every wheel, from 12 cm to over a meter, and until it knows one, rolling never counts as wheelspin.
+- The front tire of motorbikes, scooters and bicycles no longer smokes in turns, however far the bike leans. It smokes when the brake locks it or nearly does, and a little in a fall. A locked front tire smokes in a stoppie as well.
+- How wide the smoke starts and how much there is depends on the part of the tire that rubs the road: a scooter gives a thin stream, a truck a wide one. Dust, hot tracks and heat follow. The width is estimated from the kind, size and weight of the vehicle, as the game does not tell it. A normal car is as before.
+- Every tire is judged on its own: wheelies, bikes that lean, trailers, trikes, quads. Planes give a short puff at each tire when they touch down. Nothing comes from boats, trains, helicopters on skids, missing wheels or bare rims.
+Buildings
+- The mod finds roofs, walls and openings around the smoke. Inside there is no rain and only as much wind as comes in. Smoke collects under the ceiling, becomes an even haze that fills the room, and leaves through open doors and windows, never through walls. Under roofs without walls, wind blows through.
+- Session Haze now exists only in closed air. Outside, smoke thins out and is gone.
+- Light dust from dirt hangs in the air and drifts for a while, gravel drops fast. Driving and sliding on dirt raises about twice as much dust, sliding on sand more than twice as much.
+Light
+- Smoke near lamps no longer flickers: how sure the mod is of a lamp no longer changes how bright it is. Lamps switch on and off in the smoke in under a tenth of a second.
+- The box on the road around cars with underglow is gone: its shadow fades out with the same falloff as the light.
+Menu
+- New: "Underglow Shadow", "Maximum Lifetime". "View Distance" goes up to 1000 m.
+Speed
+- A long burnout costs the graphics card about 15 % less, the view from inside the car about 20 % less.
+
+## 4.0
+Fixed
+- Parked cars that smoked for no reason. Vehicles have an ID of 16 bytes and the mod only looked at the first 8, so cars that share those were taken for one car. The full ID counts everywhere now, also for your own car. A wheel that stands still with a stuck or jumping speed, a car without a driver and a car with its engine off no longer smoke.
+- Smoke follows the speed of the game: slow motion slows smoke, heat, haze, dust and hot tracks down with it, and leaves about as much smoke as normal speed.
+- Pause: smoke, heat, haze, hot tracks and dust stand completely still at once, also in launchers that stop the mods while the game is paused. The camera can still move around them, and nothing jumps or starts anew when the game goes on.
+- Closing the game: the mod could crash while the game shut down, and the last lines of its log were lost.
+- A tire on a person or an animal makes no smoke or dust and leaves no hot track. The other tires go on.
+- Tire Heat was too strict for drifts. A medium drift smokes after about 1.5 seconds, a light one gives thin smoke after about 2.5, and both hold. Burnouts and lockups are as before. With Tire Heat off nothing changed.
+Light
+- Headlight beams take the real color of the headlights, blue and red as well, once the camera has seen the road they light. Their shape is as in 3.9. Color and strength are measured once for each car and remembered, so beams no longer flicker or go out when you look away. They fade out softly up to 80 m, for up to six lights at once. Broken lamps and lamps that are off give no beam.
+- Underglow fades with real distance, round about the car and upwards. Before, it ended in a box with a flat top. It fades out from 24 to 40 m from the camera instead of ending at 35 m, and goes over softly from one car to the next.
+- Light Shafts are off by default, also with MAX Realism. The game tells neither where the sun is nor what blocks it, so they changed when the camera turned. The shade of houses and cars stays, whether they are on or off.
+Speed
+- The mod asks the game about a quarter as many questions per frame, and spreads slow ones over several frames.
+- Fewer peaks on the graphics card: measuring the light is shared out evenly instead of holding everything up in every fourth picture.
+- The log shows once a minute what each part costs the game, and names every spike.
+- The log names the launcher the game runs in.
+
+## 3.9
+- Fine smoke close to the car: a box of 8 x 8 x 3 m around your car is worked out on cells of 6 cm, half the size of before, with its own finer light. Smoke rolls out of the wheel arches in streams with real edges instead of an even fog. "Fine Smoke Close to the Car" turns it off.
+- Smoke hits walls: the mod asks the game what stands around your car. Smoke piles up at walls and slides along them, and spills over low barriers. "Smoke Hits Walls" turns it off.
+- The shape of your car is measured from the picture while it stands still, so smoke follows its real hood, roof, trunk and bumpers. Before, every car was a rounded body. "Measured Car Shape" on the Advanced page turns it off.
+- Air pressure takes about a third of the steps it did and is still closer to the exact result.
+- Donuts and slides stir the smoke: every part of the body pushes at its own speed, so a swinging rear sweeps smoke outwards, and it curls in behind the car. Uses the Drive-Through Wake slider; driving straight is unchanged.
+- Fixed other cars smoking in sharp turns. Any tire moving sideways faster than 1.3 m/s counted as skidding, which at 90 km/h is just 3 degrees of normal tire flex. Tires now have one grip limit for cornering, wheelspin and braking together, and only sliding beyond it makes heat and smoke. Drifts, burnouts and spin-outs smoke as before.
+- Dust stays dust. A tire that rolled from dirt or gravel onto asphalt gave off its last dust as white tire smoke. Burning rubber and dust are now two separate amounts for every tire, and dust keeps the color and weight of the ground it came from.
+- Only burning or spinning rubber throws a jet of smoke; rolling dust no longer does.
+- New slider: Other Vehicles' Dust Amount.
+- New slider: Smoke Color Temperature, from -1 (cool) to 1 (warm). At 0 smoke takes its color only from the light of the game; the fixed blue tint on thin smoke is gone.
+- The log now notes hard turns and skids of other vehicles, wheel by wheel.
+- Fixed other cars pluming smoke without skidding when they drove through smoke that was already in the air. The mod made the smoke behind a moving car grow; now a car only moves the smoke it meets.
+- Fixed fine stripes in the smoke, where it flipped from one cell to the next.
+- Fixed a read of measured values while they were being written. It did no harm on the cards tested, but it was not allowed.
+
+## 3.8
+Tires
+- Wheel tracking now reads the game's own record of every wheel, of every vehicle, and cannot be turned off. In 3.7 it could fail in the game, and then smoke only came from the rear tires. The bones of the wheels are the second source; they were read in the wrong unit before, which is why 3.7 failed.
+- Tire Heat: a tire has to get hot before it smokes. Harder skids heat it faster, rolling cools it, and tires that were used hard smoke again sooner. Short chirps and gentle slides make no smoke.
+- Other vehicles make much less smoke, by the same heat, and it no longer chases them when they drive off after a burnout. Other Vehicles' Smoke Amount sets how much (0.6 of yours by default).
+- Underglow lights the smoke, under your car and the nearest other one. Its color and strength are measured from the glow on the road, so a car without underglow adds nothing. The body and wheels cast shadows. "Underglow in Smoke" sets how much.
+- Headlights light the smoke all the way through: things in front of a beam no longer cut it, and headlights whose light on the road is out of view count too, as strong as those measured before.
+- Small dark spots on the road no longer send shafts of shade up through the smoke. Only long shadows of tall things do.
+- Vehicles the game keeps hidden no longer smoke or leave a car-shaped hole in the smoke. Parked cars without a driver, and cars the game has stopped moving, no longer make tire smoke either.
+Look
+- Thick smoke no longer piles up to glowing white. It could get brighter than white paper in the same light; now it has a limit (Brightest Smoke). Smoke Layering chooses how layers add up: Natural, Veil or Classic (as in 3.7).
+- Fixed streaks of false sunlight in smoke and dust. A car driving through the shadow of a building left a path where the mod believed the sun was shining. The mod could also never fill in ground hidden from the camera, because of a wrong check of the map borders.
+- Low Smoke and High Smoke have their own settings: density, brightness, edges, turbulence and lifetime. In between, and at Medium height, they mix.
+Dust
+- Dust no longer looks like brown tire smoke: it is thinner and softer, without billows. Amount, density and linger can be set for dirt, sand, gravel and grass, each on its own.
+- Dirt dust hangs in the air much longer, at any height, so the wind can carry it off. Sand settles sooner and gravel drops fast.
+- Dust no longer turns white as it spreads. Its base color was far paler than the ground, which showed once the sun got through the thinning cloud. It is now about as bright as the ground it came from.
+- Every rolling tire kicks up dust, not mostly the rear ones (Dust From All Tires). Dust From Paved Roads adds a little on asphalt and the like; it is off by default.
+- On grass the dust is the brown soil under it, not green (Brown Dirt Under Grass).
+- The color is measured in the track right behind each tire (Color From Tire Tracks). Black rubber, shadows and a road next to the dirt are left out. Smoke from asphalt and other hard roads is never tinted.
+
+## 3.7
+- New name: Fluid Smoke Dynamics (was Volumetric Drift Smoke). The files, menu pages and settings file have the new name too. The installer carries your settings over and moves the old version, and the Light edition, into a backup folder.
+- Hot tire tracks: the rubber your tires leave on the road keeps giving off low, dense smoke until it has cooled. The spot of a standing burnout gets hottest and smokes longest. Rain cools it sooner.
+- New sliders on the Simple page, under Duration: Hot Track Smoke (how much, 0 is none) and Hot Track Time (seconds).
+- Smoke comes from the tires that really skid. The mod measures how fast each wheel turns and compares that with the road under it: wheelspin, burnouts, slides and locked brakes, for front, rear and all-wheel drive, and for any further wheels of trucks. Before, it always came from the two rear tires.
+- Other vehicles make tire smoke and dust too, by the same rules. Other Vehicles That Smoke sets how many at once (0 to 16, default 6), up to about 65 m away. It also works on foot. Close to your car their smoke has the full detail, farther off it is softer.
+- Dust behaves like the ground it comes from, for every car: dirt floats and spreads; sand settles; gravel is thick, heavy and drops fast. Dust Weight sets how strongly (0 is as before).
+- The color of dust is measured from the ground under each tire, as it is on screen, for every car. The material only decides whether dust flies up and how it moves. Built-in colors are only used until the ground has been seen. Only dust from loose ground takes that color: smoke from hard roads stays white, also where the two meet in one trail. Dust in the air is a little paler than the ground, as in real footage.
+- Wet ground and wet tires never smoke (No Smoke on Wet Ground is now on by default). Under a bridge, roof or in a tunnel the road counts as dry, but the tires stay wet until spinning has thrown the water off: the harder they spin, the sooner.
+- Faster with the same picture: working out the light of the scene is now spread over the graphics card instead of done in one long row. About 40 % less GPU time on the test bench.
+- For slower graphics cards: Performance Preset (High, Medium, Low, Very Low), or set it yourself with Smoke Resolution (now down to 20 %), Smoke Visible Distance, Smoke Ray Steps, Distant Step Size, Light Ray Length and Light Ray Detail. All on the Simple page, under Performance.
+- Smoke Ray Steps was called Close-Up Quality. It and Distant Step Size moved from the Advanced page.
+- Fixed faint stripes in the smoke's shadow on the road at some resolutions, such as 50 %.
+
+## 3.6
+Light
+- Light now goes through the smoke instead of coloring the whole cloud. The near side is bright, the far side dark, and thin smoke in front of a light glows.
+- Flashlights and headlights that are switched on in the game light the smoke. Their strength and color are measured from the light they throw on the scene; a lamp that lights nothing adds nothing (Light Beams).
+- The smoke casts a real shadow on the road, walls and cars, from the sun, the sky and lamps.
+- "Shadows" now drives every smoke shadow, on the smoke itself and on the world, by the same rule. 1 is realistic, 0 is none.
+- The shadow of a post or tree cuts a dark shaft through the smoke down to the road, also when the post is behind you.
+- The direction of the sun is found much more exactly.
+- Smoke gets whiter in cold weather.
+Smoke
+- New height: Uncapped. The smoke rises as far as its heat and the wind take it (up to 41 m over the road).
+- High is softer, and spreads and clears more like 3.4.
+- Session Haze: a light fog stays after a burnout session until it settles or the wind takes it. Session Haze Time sets how long.
+- Ground Color in Smoke is far stronger (0 to 10, 3 is the default) and also colors dust from driving.
+- Fixed straight cuts at the edge of thin smoke, and smoke and haze that ended abruptly.
+
+## 3.5
+- All smoke starts at the tires at every height. Low, Medium and High are no longer one picture stretched upwards: Medium settles around roof height, High keeps climbing and widens.
+- A spinning tire catches smoke and whirls it around the wheel and through the arch (Tire Whirlpool). It replaces a swirl that was only drawn on.
+- Removed every light the mod made up: headlights, street lamps, glows, Camera Light, Lights Through Smoke.
+- Light shafts only come from things on screen that really block the sun. No more streaks from stains and dark patches on the road.
+- Evening: smoke gets the low sun in its own color, also when it rises out of a shadow.
+- Night: smoke takes the light of the place where it is, so it stays dark in a dark street next to a bright one. Less color banding (Remove Color Banding).
+- Cars no longer leave a square hole. People and loose objects leave wakes.
+- Dirt, sand and gravel color the smoke, and driving on them raises dust (Ground Color in Smoke, Dust From Driving).
+- New: No Smoke on Wet Ground (off by default), Trail Linger, Smoke Visible Distance.
+- Fixed horizontal ripples in thinning smoke.
+
+## 3.4
+The second 3.3 build. It still says 3.3 in the menu and the log; its changes are listed under 3.3.
+
+## 3.3
+- The light in the smoke is refreshed about 15 times a second. Smoke no longer keeps the color it had when it appeared.
+- Headlights, tail lights and street lights show through the smoke as a bright core with a halo.
+- Hard-edged beams and shadows in the smoke, from the sun, street lights and cars. The smoke no longer darkens the road under it.
+- Thin smoke fades evenly instead of cutting from thick to clear.
+- Smoke hits the road, spreads and rolls outwards. Its speed and direction follow wheel spin, throttle, wind and gusts.
+- Fixed: smoke stopped at an invisible wall about 5.5 m from the car.
+- Smoke Amount is now Asphalt Smoke Amount. Every other kind of ground has its own slider; dirt, mud, sand, gravel, grass and snow start at 0.
+- Rain leaves less smoke on roads and turns loose ground to mud. Snowy weather covers every road.
+- New: Drive-Through Wake, Ground Roll, Weather Wind (Simple); Light Shafts, Lights Through Smoke (Advanced). World Shadows is gone.
+
+## 3.2
+- Smoke Height is now Low, Medium or High. Low never goes above a foot. Medium is the default and reaches about the roof of the car. High goes well above it.
+- New on the Simple page: Gravity and Simulation Speed. New on the Advanced page: Height Fine-Tune.
+- Fixed bright specks at night when the camera is inside the smoke.
+- The HeightScale setting of 3.0 and 3.1 is no longer used.
+
+## 3.1
+Checked against photos and video frames of real tire smoke:
+- Smoke with the sun behind it glows; it used to be darker than smoke lit from the front.
+- A low sun lights the smoke in full, not at the flat angle at which it reaches the road.
+- The lower cloud is denser, so smoke near the tires hides what is behind it.
+- Billows are as large as the cloud is high, with darker creases, instead of smooth blobs.
+- Thin fresh smoke is slightly blue, thick smoke stays white.
+- New Advanced setting: Camera Light, a light on the camera like a phone with its flash on. Off by default.
+
+## 3.0
+- The smoke is lit by the light the game computed for the surfaces around it, instead of one average color for the whole screen.
+- Headlights, tail lights and brake lights of your car and the four nearest shine on the smoke and through it.
+- The smoke casts shadows and shows in smooth surfaces.
+- Smoke height is 25% of what it was, with a slider. New: dispersion, expansion and dispersion rates, quality, quality drop-off, GPU budget.
+- New switches on the Simple page: Use Game Lighting and MAX Realism.
+- The menu is a separate plugin, drift_smoke_menu.asi.
+
+## 2.4
+- Every setting is in the ViSE menu, split into Simple and Advanced. Changes are saved by themselves.
+- Settings that were fixed in the code can now be changed: warm-up curve, contact softness, tint, light direction, pressure steps and the time before smoke is cleared.
+- Everything is in English. Settings files with the old French names still work.
+
 ## 2.3
-- Tourbillon seulement du côté intérieur du virage, plus discret.
-- Les voitures les plus proches agissent sur la fumée ; elle contourne les voitures garées.
-- Installeur compatible avec la disposition de Vodka.
+- Swirl only on the inside of the turn, and less obvious.
+- The nearest cars act on the smoke, and it flows around parked cars.
+- Installer works with Vodka's folder layout.
 
 ## 2.2
-- Tourbillon en volume sur le flanc du pneu ; la fumée ne passe plus sur la carrosserie.
+- Swirl with real volume on the side of the tire; smoke no longer passes over the bodywork.
 
 ## 2.1
-- Rendu plus réaliste (volutes au lieu de boules), apparition progressive, fumée qui roule avec le pneu.
+- More realistic look (curls instead of balls), gradual build-up, smoke that rolls with the tire.
 
 ## 2.0
-- Première version : simulation volumétrique branchée sur le DLSS de LMB, fumée d'origine enlevée.
+- First version: volumetric simulation connected to LMB's DLSS, stock smoke removed.

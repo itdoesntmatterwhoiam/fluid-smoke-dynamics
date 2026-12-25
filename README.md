@@ -1,73 +1,103 @@
-# Fumée de drift volumétrique — GTA VI (LMB)
+# Fluid Smoke Dynamics 4.1.3
 
-Vraie fumée simulée en 3D quand on drifte ou qu'on fait un burnout, à la place des particules du jeu.
+## What this mod adds
 
-![Drift en roadster](docs/drift-roadster.webp)
-![Donut vu du dessus](docs/donut-vue-haut.webp)
-![Burnout à moto](docs/moto-burnout.webp)
+- **Light that shines into the smoke:** sun, sky, headlights, flashlights and neon underglow, each in its own color
+- **Real shadows** from the smoke on the road, walls and cars
+- **Smoke from the tires that really skid,** front or rear, once they are hot
+- **Other cars smoke too,** up to 16 at once, and so do bikes, trucks and trailers
+- **Dust from dirt, sand and gravel** in the color of the ground, just from driving
+- **Smoke that hits walls,** piles up, slides along them and fills garages
+- **Hot tire tracks** that keep smoking after a burnout
+- **Rain, snow, cold and wind** that change the smoke
+- **Slow motion and pause** that the smoke follows
+- **138 settings in the VISE menu,** in English, with presets for slower graphics cards
 
-## Ce que ça fait
-- Simulation de fluide 3D autour de la voiture (grille de 12,5 cm), traînée de 160 m qui reste sur la piste et se dissipe.
-- Volutes qui sortent des pneus arrière, s'épaississent petit à petit et montent avec la chaleur.
-- Tourbillon sur le flanc du pneu, du côté intérieur du virage.
-- Fumée poussée par ta voiture et par les voitures autour ; elle contourne les voitures garées et ne passe pas sur la carrosserie.
-- Éclairée par la scène (jour, nuit, couleur ambiante).
-- La fumée de pneus d'origine du jeu est enlevée (réglable).
+[![Watch the video: a night burnout with blue underglow](docs/video.jpg)](https://streamable.com/3izifn)
 
-## Prérequis
-1. GTA VI sur PC avec **LMB (LarpMoreBetter) 0.8.1** ou plus récent.
-   Vodka 0.8.1 devrait marcher aussi (même base), non essayé. Autres lanceurs : non testés.
-2. **VISE** (chargeur de mods) : fourni avec LMB, à installer à part sur Vodka. Testé avec VISE 0.9.1.
-3. Carte **NVIDIA RTX**.
-4. Dans le jeu : **DLSS + Ray Reconstruction activés**.
+*Click the picture to watch the video. Recorded in the game with an earlier version.*
 
-Rien d'autre à installer : pas de ReShade, pas de Visual C++.
-Testé avec OptiScaler, DLSS 5 NR et MFG Unlocker.
+Every cloud is simulated in 3D. Based on **Volumetric Drift Smoke 2.3 by robin00795**, who made the original mod and the core this one is built on.
 
-## Installation
-Télécharge le zip dans [Releases](../../releases), ferme le jeu, lance `INSTALLER.bat`.
-Détails, réglages et dépannage : `LISEZMOI.txt` dans le zip.
+## What to go and try
 
-## Performances
-Environ 2 à 3 ms par image sur RTX 4090 quand il y a de la fumée, quasiment rien sinon (le calcul s'endort 20 s après le dernier drift).
+**Drifting.** Smoke peels off whichever tires are really skidding, front or rear, slams into the road, spreads and rolls outwards.
 
-## Comment ça marche
-Un greffon VISE (`fumee_drift.asi`) lit la voiture, ses roues, les voitures proches et la caméra à chaque image. Il s'intercale dans l'appel DLSS de LMB : la fumée est simulée et dessinée en calcul Direct3D 12 (`src/fumee.hlsl`), puis ajoutée à l'image juste avant le DLSS. En cas d'erreur il se coupe tout seul et la fumée du jeu revient.
+**Burnouts.** Fine streams whirl around the spinning wheel and up through the arch, then swallow the car. Stop, and the rubber you left on the road keeps smoking until it cools.
 
-Construire : invite « x64 Native Tools » de Visual Studio, `VISE_SDK` = dossier include du SDK VISE, puis `src/shaders.sh` (dxc) et `src/construit.bat`.
+**Donuts.** The rear of the car sweeps the smoke outwards as it swings, and it curls back in behind you.
 
-## English
+**Next to a wall.** Smoke piles up, slides along it and spills over low barriers.
 
-True 3D-simulated drift and burnout smoke for GTA VI on PC, replacing the game's tyre smoke particles.
+**Street meets.** Other cars light up their tires too. By default the nearest six can smoke at once, and you can go up to 16.
 
-### Features
-- 3D fluid simulation around the car (12.5 cm grid) plus a 160 m world trail that stays on the track and slowly fades.
-- Smoke curls out of the rear tyres, thickens gradually and rises with the heat.
-- A small swirl on the tyre sidewall, on the inner side of the turn.
-- Pushed by your car and by nearby traffic; it flows around parked cars and never covers the bodywork.
-- Lit by the scene (day, night, ambient colour).
-- The game's own tyre smoke is removed (can be turned off).
+**Anything from a scooter to a truck.** A thin tire makes a thin stream. A wide one makes a wall of smoke. Trailers and trikes work too, a motorbike's front tire only smokes when the brake locks it or nearly does, and planes puff at each tire when they touch down.
 
-### Requirements
-1. GTA VI on PC with **LMB (LarpMoreBetter) 0.8.1** or newer.
-   Vodka 0.8.1 should work too (same codebase), not tried. Other launchers: untested.
-2. **VISE** mod loader: bundled with LMB, install it separately on Vodka. Tested with VISE 0.9.1.
-3. **NVIDIA RTX** graphics card.
-4. In game: **DLSS and Ray Reconstruction enabled** (LMB only hands the camera to DLSS with Ray Reconstruction).
+**Dirt roads.** Just drive. Dry dirt and gravel throw up dust in the color of the ground under your tires. Dirt hangs in the air, gravel drops fast. No drift needed.
 
-Nothing else needed: no ReShade, no Visual C++ runtime. Tested alongside OptiScaler, DLSS 5 NR and MFG Unlocker.
+**Beach shenanigans.** Tear across dry sand and drag a sandy cloud behind you that slowly settles. Donuts kick up even more.
 
-### Install
-Download the zip from [Releases](../../releases), close the game, run `INSTALLER.bat` (it finds LMB or Vodka on its own, or asks you to drop the game folder in the window). Settings: `bin\plugins\fumee_drift.ini`, reloaded live in game. To remove: `DESINSTALLER.bat`.
+**Night meets.** Do a burnout in front of a parked car with its headlights on. The beams light the smoke in the color of the lights, and the smoke goes dark behind. Flashlights work too.
 
-### Performance
-About 2-3 ms per frame on an RTX 4090 while there is smoke, almost nothing otherwise (the simulation sleeps 20 s after the last drift).
+**Neon.** Underglow lights the smoke around the car, and the body and wheels cast shadows in it. **Underglow Shadow** sets how dark they are.
 
-### Troubleshooting
-Check `bin\plugins\fumee_drift.log`: "branche sur le DLSS de LMB" then "moteur de fumee pret" means it works; "pas de camera dans l'appel DLSS" means Ray Reconstruction is off. On any error the mod switches itself off and the game's smoke comes back.
+**Golden hour.** Low sun turns the smoke warm, and smoke between you and the sun glows. In the shade of a house it stays dark. For dark shafts behind posts and trees, turn up **Light Shafts** on the Advanced page. They are off by default, because they can change when the camera turns.
 
-### How it works
-A VISE plugin (`fumee_drift.asi`) reads the car, its wheels, nearby vehicles and the camera every frame, and hooks LMB's DLSS call: the smoke is simulated and ray-marched in Direct3D 12 compute (`src/fumee.hlsl`) and composited into the frame right before DLSS.
+**Garages.** Smoke collects under the ceiling, fills the room with haze and drifts out through open doors and windows. **Session Haze** sets how much haze stays, and 0 is none. Outside, smoke thins out and is gone.
 
-## Crédits
-Simulation portée de Volumetric Drift Smoke (Cyberpunk 2077). Utilise [MinHook](https://github.com/TsudaKageyu/minhook) (licence BSD, `src/minhook/LICENSE.txt`).
+**Driving through it.** Blast through a cloud at speed and it billows and trails behind the car. Other cars and people on foot stir it as well.
+
+**Bad weather.** Wet ground and wet tires don't smoke. Pull under a bridge, spin the tires dry, and the smoke comes back. Wind carries it away.
+
+**Going big.** Set Smoke Height to Uncapped and watch smoke climb over the street until the wind takes it.
+
+**Slow motion.** The smoke slows down with the game and freezes when you pause, so you can line up a shot.
+
+## Compared with the original
+
+| | Original 2.3 | Fluid Smoke Dynamics 4.1.3 |
+|---|---|---|
+| Who makes smoke | Your car, rear tires | Your car and up to 16 others, from the tires that skid |
+| Size of the plume | The same for every tire | Follows the size of the tire |
+| Light | One average color for the whole cloud | Sun, sky, flashlights, headlights and underglow shine into the smoke |
+| Shadows | Inside the smoke only | Also on the road, walls and cars |
+| Walls | Smoke goes through | Smoke piles up and slides along |
+| Indoors | Same as outside | No rain, only the wind that comes in, and smoke gathers under the ceiling |
+| Dirt, sand, gravel | Same smoke as on asphalt | Dust in the color of the ground, also from just driving |
+| Weather | No effect | Rain, snow, cold and wind |
+| Slow motion and pause | Smoke runs on | Smoke follows the game |
+| After a burnout | The trail fades | Hot tire tracks keep smoking, and haze can build up indoors |
+| Height | One | Low, Medium, High, Uncapped |
+| Settings | 36, in a French text file | 138, in the VISE menu, in English |
+
+**What it costs your graphics card:** a long burnout is the heavy part, about 9.7 ms a frame on an RTX 4090 at 1080p. The original took 2.7 ms. Both were measured outside the game at different times, so take it as a rough comparison. On a slower card, start with a Performance Preset.
+
+[Every change since 2.3](CHANGES_SINCE_2.3.md) · [Version history](CHANGELOG.md) · [Sources on smoke and light](docs/smoke_research.md)
+
+## You need
+- Vodka or LMB 0.8.1 or later, with VISE. Made and tested on Vodka; this version has not been tried on LMB yet.
+- An NVIDIA RTX card
+- DLSS and Ray Reconstruction turned on in the game's options
+
+## Install
+1. Close the game.
+2. Download the zip from Releases and unpack it.
+3. Run `INSTALL.bat`. If it cannot find the game, drag the game folder into the window.
+
+The settings are in the VISE menu, under Extensions & Custom Menus. Game running slow? Start with **Performance Preset** on the Simple page.
+
+## Good to know
+- Drive straight for a few seconds first, so the mod can measure how your wheels turn.
+- Other cars smoke up to about 65 m away. Their smoke is softer when they are farther from your car.
+- The color and strength of headlights are measured, but the shape of the beam is the same for every car. Matrix lights don't show their pattern in the smoke.
+- Under a roof, the mod can get the direction of the sun wrong.
+- Light from lamps that are off screen may be missing.
+- The game's own tire smoke is hidden for every car. You can turn that off.
+
+## Build it yourself
+You need Visual Studio with C++, the Windows SDK, and a copy of the VISE source, which is not included. Put that copy in a folder named `vise` here, then run `build.bat`. `test.bat` runs the tests outside the game.
+
+## Credits
+- **robin00795**: the original mod, including the 3D smoke simulation, the connection to DLSS and hiding the game's own tire smoke
+- Volumetric Drift Smoke for Cyberpunk 2077: the simulation the original was ported from
+- MinHook by Tsuda Kageyu (BSD license, in `package/licenses`)
