@@ -1,19 +1,20 @@
-# Fluid Smoke Dynamics 4.1.3
+# Fluid Smoke Dynamics 4.1.6
 
 **Built on and for Vodka.**
 
 ## What this mod adds
 
-- **Light that shines into the smoke:** sun, sky, headlights, flashlights and neon underglow, each in its own color
+- **Light that shines into the smoke:** sun, sky and neon underglow, each in its own color. Headlight and flashlight beams are optional
 - **Real shadows** from the smoke on the road, walls and cars
-- **Smoke from the tires that really skid,** front or rear, once they are hot
+- **Smoke from the tires that really skid,** front or rear, by how much rubber they burn and the weight on them
 - **Other cars smoke too,** up to 16 at once, and so do bikes, trucks and trailers
 - **Dust from dirt, sand and gravel** in the color of the ground, just from driving
 - **Smoke that hits walls,** piles up, slides along them and fills garages
 - **Hot tire tracks** that keep smoking after a burnout
 - **Rain, snow, cold and wind** that change the smoke
 - **Slow motion and pause** that the smoke follows
-- **138 settings in the VISE menu,** in English, with presets for slower graphics cards
+- **Smoke Presets:** Realistic, Strauss Zelnick (big, soft and slow), OLD (close to 2.3), or your own settings
+- **143 settings in the VISE menu,** in English, with presets for slower graphics cards
 
 
 
@@ -51,11 +52,11 @@ Every cloud is simulated in 3D. Based on **Volumetric Drift Smoke 2.3 by robin00
 
 **Beach shenanigans.** Tear across dry sand and drag a sandy cloud behind you that slowly settles. Donuts kick up even more.
 
-**Night meets.** Do a burnout in front of a parked car with its headlights on. The beams light the smoke in the color of the lights, and the smoke goes dark behind. Flashlights work too.
+**Night meets.** Turn on **Flashlight and Headlight Beams** on the Simple page and do a burnout in front of a parked car with its headlights on. The beams light the smoke in the color of the lights. They are off by default, because they are not perfect yet.
 
 **Neon.** Underglow lights the smoke around the car, and the body and wheels cast shadows in it. **Underglow Shadow** sets how dark they are.
 
-**Golden hour.** Low sun turns the smoke warm, and smoke between you and the sun glows. In the shade of a house it stays dark. For dark shafts behind posts and trees, turn up **Light Shafts** on the Advanced page. They are off by default, because they can change when the camera turns.
+**Golden hour.** Low sun turns the smoke warm, and smoke between you and the sun glows. Beside a house or under a roof it stays darker. **Sun Shafts (God Rays)** and **World Shade in Smoke** on the Simple page add shafts and hard shade. They are off by default, because the mod can get the direction of the sun wrong.
 
 **Garages.** Smoke collects under the ceiling, fills the room with haze and drifts out through open doors and windows. **Session Haze** sets how much haze stays, and 0 is none. Outside, smoke thins out and is gone.
 
@@ -69,11 +70,11 @@ Every cloud is simulated in 3D. Based on **Volumetric Drift Smoke 2.3 by robin00
 
 ## Compared with the original
 
-| | Original 2.3 | Fluid Smoke Dynamics 4.1.3 |
+| | Original 2.3 | Fluid Smoke Dynamics 4.1.6 |
 |---|---|---|
 | Who makes smoke | Your car, rear tires | Your car and up to 16 others, from the tires that skid |
 | Size of the plume | The same for every tire | Follows the size of the tire |
-| Light | One average color for the whole cloud | Sun, sky, flashlights, headlights and underglow shine into the smoke |
+| Light | One average color for the whole cloud | Sun, sky and underglow shine into the smoke, headlights and flashlights if you turn them on |
 | Shadows | Inside the smoke only | Also on the road, walls and cars |
 | Walls | Smoke goes through | Smoke piles up and slides along |
 | Indoors | Same as outside | No rain, only the wind that comes in, and smoke gathers under the ceiling |
@@ -82,7 +83,7 @@ Every cloud is simulated in 3D. Based on **Volumetric Drift Smoke 2.3 by robin00
 | Slow motion and pause | Smoke runs on | Smoke follows the game |
 | After a burnout | The trail fades | Hot tire tracks keep smoking, and haze can build up indoors |
 | Height | One | Low, Medium, High, Uncapped |
-| Settings | 36, in a French text file | 138, in the VISE menu, in English |
+| Settings | 36, in a French text file | 143, in the VISE menu, in English, with smoke presets |
 
 **What it costs your graphics card:** a long burnout is the heavy part, about 9.7 ms a frame on an RTX 4090 at 1080p. The original took 2.7 ms. Both were measured outside the game at different times, so take it as a rough comparison. On a slower card, start with a Performance Preset.
 
@@ -100,7 +101,7 @@ Every cloud is simulated in 3D. Based on **Volumetric Drift Smoke 2.3 by robin00
 
 **Install by hand**
 1. Close the game.
-2. Download `Fluid_Smoke_Dynamics_4.1.3_files_only.zip` from Releases and unpack it.
+2. Download `Fluid_Smoke_Dynamics_4.1.6_files_only.zip` from Releases and unpack it.
 3. Place both `.asi` files in your VISE plugins folder: `Vodka\bin\plugins`.
 4. Optional, for the recommended settings: put `Fluid Smoke Dynamics.ini` in the same folder. It replaces your own settings if you have any.
 5. Start the game.
@@ -111,13 +112,15 @@ The settings are in the VISE menu, under Extensions & Custom Menus. Game running
 - Not tested on LMB, but it should work.
 - Drive straight for a few seconds first, so the mod can measure how your wheels turn.
 - Other cars smoke up to about 65 m away. Their smoke is softer when they are farther from your car.
-- The color and strength of headlights are measured, but the shape of the beam is the same for every car. Matrix lights don't show their pattern in the smoke.
-- Under a roof, the mod can get the direction of the sun wrong.
+- Some ceilings and walls are still missed, so smoke can go through them.
+- The direction of the sun is only estimated. Sun Shafts and World Shade can look wrong when you turn them on.
+- Headlight beams are guessed from the light on the road, so they can be wrong or too bright. Matrix lights don't show their pattern in the smoke.
+- At a low frame rate, a long burnout on the spot leaves more smoke in the air than at 60 frames per second.
 - Light from lamps that are off screen may be missing.
 - The game's own tire smoke is hidden for every car. You can turn that off.
 
 ## Build it yourself
-You need Visual Studio with C++, the Windows SDK, and a copy of the VISE source, which is not included. Put that copy in a folder named `vise` here, then run `build.bat`. `test.bat` runs the tests outside the game.
+The source of 4.1.6 is in `Fluid_Smoke_Dynamics_4.1.6_source.zip` under Releases. You need Visual Studio with C++, the Windows SDK, and a copy of the VISE source, which is not included. Put that copy in a folder named `vise` here, then run `build.bat`. `test.bat` runs the tests outside the game.
 
 ## Credits
 - **robin00795**: the original mod, including the 3D smoke simulation, the connection to DLSS and hiding the game's own tire smoke

@@ -1,5 +1,54 @@
 # Changelog
 
+## 4.1.6
+
+Switches
+- Effects that are not perfect yet have their own switch. All three are off by default and in every preset, and MAX Realism no longer changes them. They are on the Simple page under Realism.
+- Flashlight and Headlight Beams, with Beam Strength below it.
+- Sun Shafts (God Rays), with Sun Shaft Strength below it. This was Light Shafts on the Advanced page.
+- World Shade in Smoke: carries the shadows on the road up into the smoke. Off, the smoke gets smooth light without hard edges, still darker under roofs and beside houses.
+- Switched off, they are not drawn and cost no time on the graphics card. Underglow stays the same without the beams.
+- Settings files of older versions still work. The switches start off, a strength you had set is kept, and Bring Back Earlier Own Settings brings the switches back too.
+
+Ceilings and walls
+- Walls, pillars, barriers and overhangs are found up to 15 m away, also in the open and without a ceiling above. Before it was 9 m. Smoke can pass under what begins higher up.
+- What was found stays known when you drive on, and goes when something is really gone, like a door that opens.
+- Beams, pipes and lamps under a ceiling no longer make holes in it.
+- Ceilings close to the car are found too, not only the one above it.
+- No answer yet from the game is no longer taken for "no roof". The mod asks again and tries more ways to ask. A ceiling that was found stays until the game says it is gone or you are far away.
+- When the game gives no answers at all, the mod looks for the lowest ceiling above the car by itself, and finds walls in the picture.
+- Buildings with several floors keep the floors apart.
+- New: Show Ceilings, off by default, draws what was found. Ceilings are green, other floors blue, walls orange, less certain ones yellow.
+- The log says once a minute how the questions about roofs and walls were answered.
+
+Still not perfect
+- Some ceilings and walls are still missed.
+- The direction of the sun is only estimated. Sun Shafts and World Shade can be wrong when they are switched on.
+- Headlight beams are guessed from the light on the road. They can be wrong, come late, or be far too bright near underglow.
+- At a low frame rate, more smoke stays in the air after a long burnout on the spot than at 60 frames per second.
+
+## 4.1.5
+
+- Tires smoke by the rubber that is really burned: how fast the tread slides over the road, the weight on that tire and how hard the ground holds it.
+- Weight moves between the tires when a vehicle brakes, speeds up or turns.
+- Scuffing in a fast turn warms a tire but no longer makes a plume. Once a tire grips again its smoke ends within half a second.
+- Front wheels no longer smoke because of a wrong or old steering angle.
+- Tire marks glow as much as rubber was burned.
+- When roofs cannot be read, the mod tries again later.
+- Smoke no longer flickers when the wheels are read badly. One wrong or missing reading changes nothing, a change of the source does not jump, and a fast wheel is read correctly at few frames per second.
+- Smoke is about as thick at 16 frames per second as at 60.
+- While tires skid, the log says every 10 seconds how the wheels were read and how many pictures had smoke.
+- New: Tire Log, off by default.
+
+## 4.1.4
+
+- New at the top of the Simple page: Smoke Preset. Realistic is the default and the same as Restore Defaults. Strauss Zelnick makes big, soft smoke that rises high and thins out slowly. OLD comes close to version 2.3. Own Settings are your own sliders.
+- A preset fills in the sliders. Change one, and it becomes Own Settings. Your own values are kept in the settings file and come back when you choose Own Settings, also after a restart.
+- Presets only change the look. On/off, hiding the game's smoke, Performance Preset, resolution, view distance, ray steps, quality, GPU Budget and wind set by hand stay as they are. MAX Realism, while on, overrides parts of a preset.
+- An update keeps your settings and shows Own Settings, or the preset they are the same as. The recommended settings are now Realistic.
+- New button on the Simple page: Bring Back Earlier Own Settings, for when a slider changed inside a preset, or Restore Defaults, replaced them.
+- Windows shows the version, the product name and a description of both .asi files under Properties, Details.
+
 ## 4.1.3
 
 - Smoke under a roof, like at a gas station, is no longer brighter than smoke in the open sun. The direction of the sun was sometimes found far too low there, and that made its light several times too strong. The time of day now sets how low the sun can stand.
@@ -186,4 +235,4 @@ Checked against photos and video frames of real tire smoke:
 - More realistic look (curls instead of balls), gradual build-up, smoke that rolls with the tire.
 
 ## 2.0
-- First version: volumetric simulation connected to the launcher's DLSS, stock smoke removed.
+- First version: volumetric simulation connected to LMB's DLSS, stock smoke removed.

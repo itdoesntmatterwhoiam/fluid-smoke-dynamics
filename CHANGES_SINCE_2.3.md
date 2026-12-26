@@ -1,13 +1,13 @@
 # What changed since the original 2.3
 
-Fluid Smoke Dynamics is based on Volumetric Drift Smoke 2.3 by robin00795. The core is theirs: the 3D smoke simulation, the connection to DLSS, hiding the game's own tire smoke, and the smoke flowing around cars. This page compares 2.3 with 4.1.3 directly. Things added and later removed between the two are left out. The version-by-version history is in [CHANGELOG.md](CHANGELOG.md).
+Fluid Smoke Dynamics is based on Volumetric Drift Smoke 2.3 by robin00795. The core is theirs: the 3D smoke simulation, the connection to DLSS, hiding the game's own tire smoke, and the smoke flowing around cars. This page compares 2.3 with 4.1.6 directly. Things added and later removed between the two are left out. The version-by-version history is in [CHANGELOG.md](CHANGELOG.md).
 
 ## At a glance
 
-| | Original 2.3 | Fluid Smoke Dynamics 4.1.3 |
+| | Original 2.3 | Fluid Smoke Dynamics 4.1.6 |
 |---|---|---|
 | Language | French | English (French settings files still work) |
-| Settings | 36, in a text file | 138, in the VISE menu and in the file |
+| Settings | 36, in a text file | 143, in the VISE menu and in the file |
 | Light on the smoke | One average color for the whole cloud | Follows the light from the sun, sky, flashlights, headlights and underglow through the smoke |
 | Shadows | Inside the smoke, from one fixed direction | Inside the smoke and on the road, walls and cars, from the real light direction |
 | Height | One | Low, Medium, High, Uncapped |
@@ -22,7 +22,8 @@ Fluid Smoke Dynamics is based on Volumetric Drift Smoke 2.3 by robin00795. The c
 - Underglow lights the smoke under your car and the nearest other one, in its real color. The body and wheels cast shadows in it, and Underglow Shadow sets how dark they are.
 - The smoke casts a shadow on the road, walls and cars.
 - Smoke in the shade of a house or a car stays dark.
-- Light Shafts: the shadow of a post or tree can cut a dark shaft through the smoke. Off by default, because the shafts can change when the camera turns.
+- Sun Shafts (God Rays): the shadow of a post or tree can cut a dark shaft through the smoke. World Shade in Smoke carries the shadows on the road up into the smoke. Both are off by default, because the mod can get the direction of the sun wrong.
+- Flashlight and Headlight Beams have their own switch and are off by default, because they are not perfect yet.
 - Thick smoke has a limit to how bright it gets, so it never glows white by itself.
 - The Shadows slider controls the smoke's shadows, on itself and on the world.
 - Smoke takes the light of the spot it is in. In complete darkness it is black.
