@@ -1,6 +1,2 @@
-sortie/
-*.obj
-*.exe
-*.asi
-*.ppm
-*.log
+build/
+vise/
