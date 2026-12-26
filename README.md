@@ -15,9 +15,11 @@
 - **Slow motion and pause** that the smoke follows
 - **138 settings in the VISE menu,** in English, with presets for slower graphics cards
 
-[![Watch the video: a night burnout with blue underglow](docs/video.jpg)](https://streamable.com/3izifn)
 
-*Click the picture to watch the video. Recorded in the game with an earlier version.*
+
+https://github.com/user-attachments/assets/57d2c256-ac93-43a3-a455-2ebd7f9ea285
+
+*Recorded in the game with an earlier version.*
 
 Every cloud is simulated in 3D. Based on **Volumetric Drift Smoke 2.3 by robin00795**, who made the original mod and the core this one is built on.
 
