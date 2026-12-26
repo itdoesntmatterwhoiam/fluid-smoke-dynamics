@@ -1,22 +1,22 @@
 @echo off
 setlocal EnableDelayedExpansion
-title Fluid Smoke Dynamics 4.1.3 - install
+title Fluid Smoke Dynamics @VERSION@ - install
 cd /d "%~dp0"
 echo.
-echo  Fluid Smoke Dynamics 4.1.3 for Vodka
+echo  Fluid Smoke Dynamics @VERSION@ for LMB and Vodka
 echo  -------------------------------------------------
 if not defined SMOKE_TEST tasklist | findstr /i "larp.exe larp-znver5 vodka.exe" >nul && (echo  Close the game first. & goto fin)
 set "L=%~1"
 if not defined L for %%d in ("%~dp0.." "%~dp0..\.." "C:\LMB" "D:\LMB" "E:\LMB" "F:\LMB" "C:\Vodka" "D:\Vodka" "E:\Vodka" "F:\Vodka") do if not defined L (if exist "%%~d\bin\vise_core.dll" (set "L=%%~fd") else if exist "%%~d\vise_core.dll" set "L=%%~fd")
 if not defined L (
- echo  Vodka folder not found automatically.
- echo  Drag the game folder here ^(Vodka^) and press Enter:
+ echo  LMB folder not found automatically.
+ echo  Drag the game folder here ^(LMB, Vodka...^) and press Enter:
  set /p "L=> "
 )
 set "L=!L:"=!"
 set "B=!L!\bin"
 if exist "!L!\vise_core.dll" set "B=!L!"
-if not exist "!B!\vise_core.dll" (echo. & echo  ERROR: VISE was not found in "!B!". & echo  You need Vodka 0.8.1 or later with VISE installed ^(vise_core.dll^). & goto fin)
+if not exist "!B!\vise_core.dll" (echo. & echo  ERROR: VISE was not found in "!B!". & echo  You need LMB or Vodka 0.8.1 or later with VISE installed ^(vise_core.dll^). & goto fin)
 if not exist "!B!\plugins" mkdir "!B!\plugins"
 set "P=!B!\plugins"
 set NEW="Fluid Smoke Dynamics.asi" "Fluid Smoke Dynamics Menu.asi"
@@ -42,12 +42,12 @@ if exist "!P!\Fluid Smoke Dynamics.ini" (
  set "N=N"
  if "%~2"=="" (
   echo.
-  echo  Use the new recommended settings? Your current ones are saved first.
+  echo  Use the recommended settings (Realistic)? Your current ones are saved first.
   set /p "N= Y = new settings, N = keep mine: "
  )
 )
 if /i "!N:~0,1!"=="Y" (
- if exist "!P!\Fluid Smoke Dynamics.ini" (copy /y "!P!\Fluid Smoke Dynamics.ini" "!P!\Fluid Smoke Dynamics.before_4.1.ini" >nul || (echo  ERROR: your settings could not be saved, so they were kept. & goto fin))
+ if exist "!P!\Fluid Smoke Dynamics.ini" (copy /y "!P!\Fluid Smoke Dynamics.ini" "!P!\Fluid Smoke Dynamics.before_@VERSION@.ini" >nul || (echo  ERROR: your settings could not be saved, so they were kept. & goto fin))
  copy /y "recommended\Fluid Smoke Dynamics.ini" "!P!\" >nul && echo  New settings installed.
 ) else echo  Your settings are kept.
 rem 4. Take the old mod out. It is in the backup folder.

@@ -1,4 +1,4 @@
-FLUID SMOKE DYNAMICS 4.1.3
+FLUID SMOKE DYNAMICS @VERSION@
 ==========================
 A fork of Volumetric Drift Smoke 2.3 by robin00795.
 
@@ -11,8 +11,8 @@ Real smoke, simulated in 3D, when you drift or do a burnout:
   the arch;
 - your car, other cars, people and loose objects push the smoke and leave wakes;
 - a trail stays on the road and fades away;
-- light goes through it: bright where the sun, a flashlight or headlights hit it,
-  darker behind, with a shadow on the road, walls and cars;
+- light goes through it: bright where the sun or a lamp hits it, darker behind,
+  with a shadow on the road, walls and cars;
 - smoke in the shade of a house or a car stays dark;
 - the mod adds no lights of its own: in the dark the smoke is dark;
 - a light haze stays in the air after a burnout session;
@@ -28,10 +28,9 @@ The game's own tire smoke is hidden (for every car).
 
 YOU NEED
 --------
-1. The game on PC with Vodka 0.8.1 or later. This mod was built on and for Vodka.
-   Not tested on LMB, but it should work.
+1. The game on PC with Vodka or LMB (LarpMoreBetter), 0.8.1 or later.
    Other launchers (VIctory...): not tested.
-2. VISE (mod loader), installed on Vodka.
+2. VISE (mod loader): comes with LMB, installed separately on Vodka.
    The menu pages need a vise-menu with menu extension 1.2 or later.
    With an older one the mod still works from its settings file.
 3. An NVIDIA RTX card (the mod connects to the launcher's DLSS).
@@ -44,9 +43,9 @@ INSTALL
 -------
 1. Close the game.
 2. Run INSTALL.bat. It looks for the game by itself. If it cannot find it, drag
-   the Vodka folder into the window and press Enter.
+   the game folder (LMB or Vodka) into the window and press Enter.
    (By hand: copy what is in "files" to VISE's plugins folder,
-    Vodka\bin\plugins.)
+    LMB\bin\plugins for LMB.)
 3. Start the game, get in a car, drift.
 Before 3.7 this mod was called Volumetric Drift Smoke, with files named
 fumee_drift.* and drift_smoke_menu.asi. The installer saves those, and the Light
@@ -54,9 +53,9 @@ edition if it is there, in "bin\Fluid Smoke Dynamics backup". Then it takes them
 out of plugins, because two smoke mods must not run at once, and carries your
 settings over. (By hand: take them out yourself. Your fumee_drift.ini is carried
 over the first time you start the game.)
-It asks whether to use the new recommended settings (in the "recommended" folder)
+It asks whether to use the recommended settings (the Realistic preset)
 or keep yours. If you switch, yours are saved as
-"Fluid Smoke Dynamics.before_4.1.ini".
+"Fluid Smoke Dynamics.before_@VERSION@.ini".
 To go back: run UNINSTALL.bat, then copy the saved files into plugins.
 
 UNINSTALL: UNINSTALL.bat (or delete "Fluid Smoke Dynamics.*" and
@@ -64,6 +63,19 @@ UNINSTALL: UNINSTALL.bat (or delete "Fluid Smoke Dynamics.*" and
 
 SETTINGS
 --------
+"Smoke Preset", at the top of the Simple page, sets the look:
+- Realistic: the default, the same as "Restore Defaults".
+- Strauss Zelnick: big, soft smoke that rises high and thins out slowly.
+- OLD: close to version 2.3. Only your own car smokes, on every kind of ground,
+  with one light for all smoke and no dust, haze or hot tracks.
+- Own Settings: your own sliders.
+A preset fills in the sliders. Change one and it becomes Own Settings. Your own
+values are kept and come back when you choose Own Settings, also after a restart.
+"Bring Back Earlier Own Settings" returns the ones that a slider changed inside a
+preset, or "Restore Defaults", replaced. Presets change only the look, not on/off,
+hiding the game's smoke, wind set by hand or anything under Performance.
+"MAX Realism", while on, overrides parts of a preset.
+
 Open the VISE menu and go to Extensions & Custom Menus:
 - Fluid Smoke Dynamics - Simple: the main settings. On/off, amount on asphalt, opacity, brightness,
   height, dispersion, quality and its drop-off, duration, gravity, simulation
@@ -81,17 +93,23 @@ Open the VISE menu and go to Extensions & Custom Menus:
   Medium height, it is a mix of both.
   "Tire Heat": tires smoke by how hot they really get. Off: only by time.
   "Other Vehicles' Smoke Amount": their tire smoke compared with yours.
-  "Light Beams": how strongly flashlights and headlights light the smoke.
+  Under "Realism" three effects have a switch. They are not perfect yet, so they
+  are off by default and in every preset, and "MAX Realism" leaves them alone:
+  "Flashlight and Headlight Beams", with "Beam Strength" below it.
+  "Sun Shafts (God Rays)", with "Sun Shaft Strength" below it.
+  "World Shade in Smoke": carries every shadow on the road up into the smoke. Off,
+  the smoke gets smooth light, still darker under roofs and beside houses.
   "Fine Smoke Close to the Car": smoke around your car on cells half the size. Costs
   GPU time only while your tires smoke.
   "Other Vehicles' Dust Amount": dust of other cars on loose ground. 1 is as much as yours.
   "Smoke Color Temperature": -1 cool, 1 warm. 0 is neutral: only the light of the game colors it.
-  "Smoke Hits Walls": smoke piles up at walls and barriers and slides along them.
+  "Smoke Hits Walls": smoke piles up at walls, pillars and barriers, slides along
+  them and spreads under ceilings. "Show Ceilings" (Advanced) draws what was found.
   "Measured Car Shape" (Advanced): learns the real shape of your car while it stands.
   "Underglow in Smoke": how strongly underglow lights the smoke. 0 is none, 1 is realistic.
   "Underglow Shadow": the dark shape of the car in that smoke. 0 is none, 2 is dark and sharp.
   "Session Haze" and "Session Haze Time": the light fog that smoke leaves in closed
-  air, such as a garage. Outside there is none: smoke thins out and is gone.
+  air, inside a building. Outside there is none: smoke thins out and is gone.
   "Maximum Lifetime": the most seconds smoke, dust or haze can stay. At 600, haze
   indoors follows Session Haze Time alone.
   "Ground" sliders: smoke on each kind of ground, as a share of asphalt. Rain
@@ -126,7 +144,7 @@ Open the VISE menu and go to Extensions & Custom Menus:
 - Fluid Smoke Dynamics - Advanced: fine tuning. Emission, tires and car, air movement,
   detail, light and color, game lighting, rendering.
 Changes are saved by themselves. Each page ends with "Restore Defaults", which
-resets that page only.
+resets that page to Realistic only.
 
 The same settings are in "bin\plugins\Fluid Smoke Dynamics.ini". You can edit it while
 playing. The menu rewrites that file, so comments you add are lost. A 2.3 file
@@ -166,17 +184,18 @@ The smoke is not part of the game's own ray tracing. It reads the result of it
 (sun, sky, lamps, shadows, bounced light) from the surfaces on screen. Light from
 things off screen is only remembered for a while, and the sun's path is
 approximate. Shadows in the smoke come from the road that is on screen.
-The color and strength of headlights are measured once for each car, from the road
-they light, and then remembered. Until a car has been measured, its beam is like
-most others.
-The game does not tell a mod where the sun stands or what blocks it. "Light Shafts"
-(Advanced) are therefore off: they change when the camera turns.
+Headlight beams are guessed from the light on the road. They can be wrong or come
+late, and near a car with underglow far too bright.
+The mod only estimates where the sun stands and what blocks it. Sun shafts and
+World Shade can therefore be wrong or change when the camera turns.
+Some ceilings and walls are still missed.
+This version was made and tested for Vodka. It has not been tried in LMB yet.
 How hard a tire spins is measured when the game reports it, else estimated.
 
 IF SOMETHING IS WRONG
 ---------------------
 Look in the mod's log file, beside the plugin in bin\plugins:
-- "connected to the DLSS of Vodka" (or "launcher"), then "smoke engine ready" = all is well;
+- "connected to the DLSS of Vodka" (or LMB, or "launcher"), then "smoke engine ready" = all is well;
 - "settings added to the ViSE menu" = the two pages are in the menu;
 - "from the game: surface color yes" = the new lighting has what it needs;
   "NO" = the light is estimated from the picture instead;
