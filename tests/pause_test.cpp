@@ -19,7 +19,7 @@ std::vector<uint8_t> read_back(ID3D12Resource*r,D3D12_RESOURCE_STATES st){auto d
  D3D12_TEXTURE_COPY_LOCATION a{b.Get(),D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT},c{r,D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX};a.PlacedFootprint=f;l->CopyTextureRegion(&a,0,0,0,&c,nullptr);bar(r,D3D12_RESOURCE_STATE_COPY_SOURCE,st);run();uint8_t*m;b->Map(0,nullptr,(void**)&m);return {m,m+n};}
 uint64_t mark(const std::vector<uint8_t>&v){uint64_t h=1469598103934665603ull;const auto*p=(const uint64_t*)v.data();for(size_t i=0;i<v.size()/8;i++)h=(h^p[i])*1099511628211ull;return h;}
 // Everything that lives in the smoke, as one number each
-std::array<uint64_t,9> all_marks(){auto&e=engine;const int t=e.T(false);const int k[]={e.VEL,e.M(false),t,t==e.TA?e.OA:e.OB,t==e.TA?e.GROUNDA:e.GROUNDB,e.hPing?e.HB:e.HA,e.HOT,e.NM(false),e.NVEL};std::array<uint64_t,9> r;for(int i=0;i<9;i++)r[i]=mark(read_back(e.t[k[i]].Get(),e.st[k[i]]));return r;}
+std::array<uint64_t,9> all_marks(){auto&e=engine;const int t=e.T(false);const int k[]={e.VEL,e.M(false),t,t==e.TA?e.OA:e.OB,t==e.TA?e.SOLA:e.SOLB,e.hPing?e.HB:e.HA,e.HOT,e.NM(false),e.NVEL};std::array<uint64_t,9> r;for(int i=0;i<9;i++)r[i]=mark(read_back(e.t[k[i]].Get(),e.st[k[i]]));return r;}
 const char*PART[]={"movement of the air","smoke at the car","smoke further away","its color","soot in it","haze","hot tracks","close-up smoke","close-up air"};
 double smoke_now(){auto v=read_back(engine.t[engine.T(false)].Get(),engine.st[engine.T(false)]);double s=0;const auto*p=(const uint16_t*)v.data();for(size_t i=0;i<v.size()/8;i+=3)s+=unhalf(p[i*4]);return s;}
 double last_image=0;ID3D12Resource*shown=nullptr;V shown_at;float shown_step=0;

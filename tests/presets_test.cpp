@@ -1,0 +1,77 @@
+// The look presets without a game: the table, switching, changing sliders, Restore Defaults, restarts, updates and missing files.
+//   presets_test <folder with the files the presets come from> <recommended settings>      presets_test write <file>   writes the recommended settings, or those of preset 0, 1 or 2 with a number behind it
+#include "../src/presets.hpp"
+#include <random>
+#include <vector>
+#include <map>
+using namespace smoke;
+static int bad = 0;
+static void say(bool k, const std::string& m) { printf("%s %s\n", k ? "OK    " : "FAILED", m.c_str()); bad += !k; }
+static std::string text(const std::filesystem::path& p) { std::ifstream f(p); return {std::istreambuf_iterator<char>(f), {}}; }
+static std::string file_of(const Looks& l) { std::ostringstream o; write_settings(o, l); return o.str(); }
+static Looks again(const Looks& l) { return Looks::read(file_of(l)); } // a restart
+static bool all_alike(const Values& a, const Values& b) { for (size_t i = 0; i < SETTING_COUNT; i++) if (!alike(a[i], b[i])) return false; return true; }
+static size_t at(const char* key) { for (size_t i = 0; i < SETTING_COUNT; i++) if (!strcmp(SETTINGS[i].key, key)) return i; say(false, std::string("no setting ") + key); return 0; }
+int main(int n, char** a)
+{
+    if (n >= 3 && !strcmp(a[1], "write")) { Looks w; if (n > 3) w.choose(atoi(a[3]));  std::ofstream f(a[2], std::ios::trunc); f << file_of(w); return f ? 0 : 1; }
+    if (n < 3) return 2;
+    const std::filesystem::path from_(a[1]);
+    // ---- the table
+    for (auto& s : SETTINGS) { int c = 0; for (auto& r : LOOK_TABLE) c += !strcmp(r.key, s.key); if (c != 1) say(false, std::string("the setting ") + s.key + (c ? " is twice" : " is missing") + " in LOOK_TABLE (src/presets.hpp)"); }
+    say(std::size(LOOK_TABLE) == SETTING_COUNT, "every setting has one row in the table: " + std::to_string(std::size(LOOK_TABLE)));
+    { bool k = true; for (auto& r : LOOK_TABLE) { const auto& s = SETTINGS[at(r.key)]; const int keep = (r.v[0] == KEEP) + (r.v[1] == KEEP) + (r.v[2] == KEEP); k &= keep == 0 || keep == 3; if (!keep) for (float v : r.v) if (fit(s, v) != v) { k = false; printf("       %s: %g is out of range\n", r.key, v); } } say(k, "every value is one its slider can take"); }
+    for (const char* k : {"Enabled", "RemoveStockSmoke", "PerformancePreset", "Resolution", "RenderDistance", "FineRaySteps", "FarStepScale", "GpuBudget", "WindX", "WindY", "Debug", "MaxRealism", "SmokeQuality", "QualityDropOff", "OldSmokeQuality", "LightRayLength", "LightRayDetail", "PressureSteps", "CloseUpDetail"}) if (is_look(at(k))) say(false, std::string(k) + " must not be touched by a preset");
+    const Values def = from({}); say(all_alike(Looks::with(def, REALISTIC), def), "Realistic is exactly what Restore Defaults gives");
+    { std::istringstream f(text(from_ / "Strauss Zelnick.ini")); const Conf c = parse_ini(f); const Values seen = from(effective(c)), t = Looks::with(from(c), STRAUSS); int d = 0; for (size_t i = 0; i < SETTING_COUNT; i++) if (is_look(i) && strcmp(SETTINGS[i].key, "LightShafts") /* 1 in the file, but MAX Realism had them off. Now the switch is off */ && !alike(seen[i], t[i])) { d++; printf("       %s: %g, seen %g\n", SETTINGS[i].key, t[i], seen[i]); } say(c.o.maxReal && !d, "Strauss Zelnick is what its settings file really showed"); }
+    { const std::string f = text(from_ / "OLD (2.3).ini"); int seen = 0, d = 0; std::istringstream in(f); for (std::string l; std::getline(in, l);) { if (auto c = l.find_first_of(";#"); c != l.npos) l.resize(c); auto e = l.find('='); if (e == l.npos) continue; std::string k = l.substr(0, e); std::erase_if(k, [](unsigned char x) { return std::isspace(x); }); const float v = std::strtof(l.c_str() + e + 1, nullptr); for (size_t i = 0; i < SETTING_COUNT; i++) if (k == SETTINGS[i].key || (SETTINGS[i].old_key && k == SETTINGS[i].old_key)) { seen++; if (is_look(i) && !alike(look_row(i)->v[OLD_23], v)) { d++; printf("       %s: %g, in 2.3 %g\n", SETTINGS[i].key, look_row(i)->v[OLD_23], v); } } } say(seen == 36 && !d, "OLD has the values of 2.3's settings file: " + std::to_string(seen)); }
+    say(text(a[2]) == file_of({}), "the recommended settings in the package are Realistic, word for word");
+    // ---- in use
+    const size_t opacity = at("SmokeOpacity"), puff = at("SourcePulse"), dist = at("RenderDistance"), quality = at("SmokeQuality");
+    Looks l; say(l.look == REALISTIC && Looks::read("").look == REALISTIC, "no settings file: Realistic");
+    say(l.change(opacity, 2.2f) && l.look == OWN && !l.change(puff, .4f), "a changed slider makes it Own Settings"); l.change(dist, 300); l.change(quality, 1.7f); const Values mine = l.now;
+    { bool k = true; Looks x = l; for (int p : {0, 1, 2, 1, 0, 2, 2, 0, 1}) { x.choose(p); x = again(x); k &= x.look == p && all_alike(x.now, Looks::with(mine, p)) && alike(x.now[dist], 300) && alike(x.now[quality], 1.7f); } say(k, "each preset gives exactly its values, also after a restart, and leaves the rest alone"); x.choose(OWN); say(all_alike(x.now, mine) && x.look == OWN, "Own Settings brings everything back, also after restarts"); }
+    { Looks x = l; x.choose(STRAUSS); x.change(dist, 500); say(x.look == STRAUSS && again(x).look == STRAUSS, "a setting no preset touches does not end the preset"); x.choose(OWN); say(alike(x.now[dist], 500) && alike(x.now[opacity], 2.2f), "and it keeps its new value"); }
+    { Looks x = l; x.choose(OLD_23); say(!x.change(opacity, 1.25f) && x.look == OLD_23, "the same value again changes nothing"); x.change(opacity, 1.3f); Values w = Looks::with(mine, OLD_23); w[opacity] = 1.3f; x = again(x); say(x.look == OWN && all_alike(x.now, w), "a slider changed in a preset: Own Settings from there"); x.bring_back(); x = again(x); say(all_alike(x.now, mine), "the earlier own values come back"); x.bring_back(); say(all_alike(x.now, w), "and again: undone"); }
+    { Looks x = l; x.restore(1u << SIMPLE); say(x.look == OWN && alike(x.now[puff], .4f) && alike(x.now[opacity], def[opacity]), "one page restored, the other differs: Own Settings"); const Values half = x.now; x = again(x); x.restore(1u << ADVANCED); say(x.look == REALISTIC && all_alike(x.now, def), "both restored: Realistic, everything at its default"); x.choose(OWN); bool k = Looks::same(x.now, half); x.bring_back(); say(k && Looks::same(x.now, mine), "nothing of the player's look was lost by that"); }
+    { Looks x = l; x.choose(STRAUSS); x.restore(1u << SIMPLE | 1u << ADVANCED); say(x.look == REALISTIC, "restored inside a preset: Realistic"); x.choose(OWN); say(Looks::same(x.now, mine), "own values still there"); }
+    { Looks x; x.choose(STRAUSS); x = again(x); x.choose(OWN); say(all_alike(x.now, def), "a new player who tries a preset gets back what was there"); }
+    // ---- updates
+    const auto old_file = [](Values v) { std::string t = file_of([&] { Looks q; q.now = v; q.look = OWN; return q; }()); return t.substr(0, t.find("\n; --- Smoke Preset")); }; // what 4.1.3 wrote
+    say(old_file(def).find("SmokePreset") == std::string::npos && Looks::read(old_file(def)).look == REALISTIC, "update from 4.1.3 with the defaults: Realistic");
+    { const Looks x = Looks::read(old_file(mine)); say(x.look == OWN && all_alike(x.now, mine), "update from 4.1.3 with own values: kept, Own Settings"); }
+    say(Looks::read(old_file(Looks::with(def, STRAUSS))).look == STRAUSS && Looks::read(old_file(Looks::with(def, OLD_23))).look == OLD_23, "update with the values of a preset: its name");
+    { const std::string t = text(from_ / "Strauss Zelnick.ini"); std::istringstream f(t); const Values w = from(parse_ini(f)); Looks x = Looks::read(t); say(x.look == OWN && all_alike(x.now, w), "update of the file Strauss Zelnick comes from: every value kept, Own Settings"); x.choose(STRAUSS); x.choose(OWN); say(all_alike(again(x).now, w), "and nothing of it is lost by trying presets"); }
+    { bool b3 = false; Looks x = Looks::read(text(from_ / "OLD (2.3).ini") + "\nChauffe = 2.5\n", &b3); say(b3 && x.look == OWN && alike(x.now[at("WarmUpSeconds")], 2.5f) && alike(x.now[opacity], 1.25f), "a file with French names: values kept, Own Settings"); const Values w = x.now; x.choose(OLD_23); x = again(x); x.choose(OWN); say(all_alike(x.now, w), "and they survive a preset"); }
+    { Looks x = l; x.choose(STRAUSS); std::string t = file_of(x); auto p = t.find("\nSmokeOpacity = "); t.replace(p, t.find(' ', p + 16) - p, "\nSmokeOpacity = 3"); x = Looks::read(t); say(x.look == OWN && alike(x.now[opacity], 3) && x.has_earlier && Looks::same(x.earlier, mine), "a preset's value edited by hand: Own Settings, the earlier ones are kept"); }
+    { int k = 0; for (const char* t : {"SmokePreset = 9", "SmokePreset = -3\nOwn.SmokeOpacity = nan", "SmokePreset = 2", "Own. = 3\nEarlier.Nothing = 1", "SmokePreset ="}) { Looks x = Looks::read(t); x.choose(STRAUSS); x.choose(OWN); for (float v : x.now) k += !std::isfinite(v); } say(!k, "broken lines do no harm"); }
+    // ---- 4.1.6: what is not perfect yet has its own switch, off everywhere, and MAX Realism leaves it alone
+    {
+        const char* const S[] = {"LightBeamsOn", "LightShaftsOn", "WorldShade"};
+        { bool k = true; Looks x; for (int p : {0, 1, 2}) { x.choose(p); for (auto* s : S) k &= x.now[at(s)] == 0; } for (auto* s : S) k &= def[at(s)] == 0; for (auto* f_ : {"Strauss Zelnick.ini", "OLD (2.3).ini"}) { const Looks y = Looks::read(text(from_ / f_)); for (auto* s : S) k &= y.now[at(s)] == 0; } say(k, "every switch is off by default, in all presets and after an update"); }
+        { bool k = true; std::vector<const char*> all(std::begin(S), std::end(S)); all.push_back("LightBeams"); all.push_back("LightShafts");
+          for (unsigned m = 0; m < 1u << std::size(S); m++) { std::string t = "GameLighting = 1\nMaxRealism = 1\nLightBeams = 0.4\nLightShafts = 0.7\n"; for (size_t i = 0; i < std::size(S); i++) t += std::string(S[i]) + " = " + (m >> i & 1 ? "1\n" : "0\n"); std::istringstream f(t); const Conf c = parse_ini(f); const Values a_ = from(c), b_ = from(effective(c)); for (auto* s : all) k &= a_[at(s)] == b_[at(s)]; } say(k, "MAX Realism changes none of them, nor their strengths, in all 8 combinations"); }
+        const auto older = [&](Looks q, float beams, float shafts, bool own_too) { std::string t = file_of(q), r; std::istringstream f(t); for (std::string s; std::getline(f, s);) { bool drop = false; for (auto* k : S) drop |= s.starts_with(k) || s.starts_with(std::string("Own.") + k) || s.starts_with(std::string("Earlier.") + k); if (drop) continue;
+            for (auto* p : {"", "Own.", "Earlier."}) { if (*p && !own_too) continue; if (s.starts_with(std::string(p) + "LightBeams = ")) s = std::string(p) + "LightBeams = " + std::to_string(beams); if (s.starts_with(std::string(p) + "LightShafts = ")) s = std::string(p) + "LightShafts = " + std::to_string(shafts); } r += s + "\n"; } return r; };
+        { Looks q; bool k = true; for (int p : {0, 1, 2}) { q = l; q.choose(p); const Looks x = Looks::read(older(q, p == 2 ? 0.f : 1.f, 0, false)); k &= x.look == p && x.has_own && Looks::same(x.own, mine); } say(k, "files of the first 4.1.6: each preset is still recognized, the own values are kept"); }
+        { Looks q = l; q.choose(STRAUSS); const Looks x = Looks::read(older(q, 2.5f, .3f, true)); say(x.has_earlier || x.has_own ? alike((x.has_earlier ? x.earlier : x.own)[at("LightBeams")], 2.5f) && alike((x.has_earlier ? x.earlier : x.own)[at("LightShafts")], .3f) && (x.has_earlier ? x.earlier : x.own)[at("LightBeamsOn")] == 0 : false, "a strength above 0 is kept, its switch starts off"); const Looks z = Looks::read(older(l, 0, 0, true)); say(alike(z.now[at("LightBeams")], 1) && alike(z.now[at("LightShafts")], .5f) && z.now[at("LightShaftsOn")] == 0, "a strength of 0 becomes the usual one, switched off"); }
+        { Looks x = l; x.change(at("LightBeamsOn"), 1); x.change(at("WorldShade"), 1); x.change(at("LightBeams"), .4f); const Values w = x.now; x.choose(REALISTIC); x = again(x); bool k = x.now[at("WorldShade")] == 0 && x.now[at("LightBeamsOn")] == 0; x.change(opacity, 1.1f); x = again(x); k &= x.look == OWN; x.bring_back(); x = again(x); say(k && all_alike(x.now, w), "Bring Back Earlier Own Settings brings the switches back too"); }
+        { Looks x = l; x.change(at("LightBeams"), 0); x = again(x); say(x.now[at("LightBeams")] == 0, "a strength set to 0 in this version stays 0"); }
+        { const std::string t413 = text(from_ / "../tests/settings_4.1.3.ini"); std::string t; std::istringstream f(t413); int n = 0; for (std::string q; std::getline(f, q);) { if (q.starts_with("LightBeams = ")) q = "LightBeams = 2.2", n++; if (q.starts_with("LightShafts = ")) q = "LightShafts = 0.35", n++; if (q.starts_with("MaxRealism = ")) q = "MaxRealism = 1", n++; if (q.starts_with("SmokeOpacity = ")) n += 0; t += q + "\n"; }
+          std::istringstream was(t413); std::map<std::string, float> old; for (std::string q; std::getline(was, q);) { const auto e = q.find(" = "); if (e != q.npos && q[0] != ';' && q[0] != '[') try { old[q.substr(0, e)] = std::stof(q.substr(e + 3)); } catch (...) {} }
+          const Looks x = Looks::read(t413), y = Looks::read(t); bool k = n == 3; for (auto* w : S) k &= x.now[at(w)] == 0 && y.now[at(w)] == 0; k &= alike(y.now[at("LightBeams")], 2.2f) && alike(y.now[at("LightShafts")], .35f) && y.now[at("MaxRealism")] == 1; int seen = 0, lost = 0; for (size_t i = 0; i < SETTING_COUNT; i++) if (auto o_ = old.find(SETTINGS[i].key); o_ != old.end()) { seen++; if (!alike(x.now[i], o_->second) && strcmp(SETTINGS[i].key, "LightShafts")) { lost++; printf("       %s: %g in the file, %g now\n", SETTINGS[i].key, o_->second, x.now[i]); } }
+          say(k && !lost && seen > 120, "a settings file of 4.1.3: every value kept, switches off, own strengths kept (" + std::to_string(seen) + " settings)"); }
+        { size_t i = at("MaxRealism"); const char* order[] = {"LightBeamsOn", "LightBeams", "LightShaftsOn", "LightShafts", "WorldShade"}; bool k = true; for (auto* s : order) { i++; k &= !strcmp(SETTINGS[i].key, s) && SETTINGS[i].page == SIMPLE && !strcmp(SETTINGS[i].group, "Realism"); } say(k, "the five rows stand under Realism on the Simple page, in the right order"); }
+    }
+    // ---- anything in any order, with restarts: the values always belong to the name shown, and Own Settings always brings back the last own ones
+    { std::mt19937 r(7); Looks x; Values own = x.now; long steps = 0; bool k = true; const auto pick = [&](int m) { return int(r() % m); };
+      for (; steps < 60000 && k; steps++) { const int was = x.look; const Values before = x.now; switch (pick(6)) {
+          case 0: case 1: { const int p = pick(LOOKS); x.choose(p); if (p == OWN && was != OWN) k &= Looks::same(x.now, own); break; }
+          case 2: { const size_t i = pick(SETTING_COUNT); auto& s = SETTINGS[i]; x.change(i, s.lo + (s.hi - s.lo) * pick(9) / 8); break; }
+          case 3: if (!pick(4)) x.restore(1 + pick(3)); if (was == OWN && x.look != OWN) own = before; break;
+          case 4: if (!pick(4)) x.bring_back(); break;
+          default: if (!pick(8)) x = again(x); }
+        if (x.look == OWN) own = x.now; else k &= x.is(x.look) && (!x.has_own || Looks::same(x.own, own)); if (was != x.look && x.look != OWN && was != OWN && !x.has_own) k = false; }
+      say(k, "60000 random steps: the name always fits the values, own values never get lost"); }
+    puts(bad ? "FAILED" : "ALL GOOD"); return bad != 0;
+}

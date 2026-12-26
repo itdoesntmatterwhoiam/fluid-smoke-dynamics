@@ -1,6 +1,6 @@
 // Settings and menu checks for fake_game.cpp. "render(n)" plays n frames of a drift and returns how many had smoke.
 #pragma once
-#include "../src/settings.hpp"
+#include "../src/presets.hpp"
 
 #define CHECK_(c, m) do { bool k_ = (c); printf("%s %s\n", k_ ? "OK    " : "FAILED", m); if (!k_) bad++; } while (0)
 static const char *SIMPLE_ID = "fluid_smoke_simple", *ADVANCED_ID = "fluid_smoke_advanced";
@@ -47,11 +47,12 @@ template<class F> int test_menu(F render, bool original)
     int bad = 0, count[smoke::PAGES][3]{};
     for (auto& s : smoke::SETTINGS) count[s.page][s.flag ? 1 : s.names ? 2 : 0]++;
     const int adv = count[1][0];
+    const auto preset = [&] { return int(get_row(SIMPLE_ID, smoke::LOOK_LABEL)); };
     menu_dll = LoadLibraryW(L"vise-menu.asi");
     if (!menu_dll) { printf("FAILED loading the fake menu\n"); return 1; }
     auto wait = [&] { return render(200); }; // the mod looks at the file once a second
     wait();
-    CHECK_(row_count(SIMPLE_ID, 3) == count[0][0] && row_count(SIMPLE_ID, 1) == count[0][1] && row_count(SIMPLE_ID, 4) == count[0][2] && count[0][2] == 3 && count[1][2] == 0 && row_count(ADVANCED_ID, 3) == adv && row_count(ADVANCED_ID, 1) == count[1][1], "every setting has a row in the menu");
+    CHECK_(row_count(SIMPLE_ID, 3) == count[0][0] && row_count(SIMPLE_ID, 1) == count[0][1] && row_count(SIMPLE_ID, 4) == count[0][2] + 1 && count[0][2] == 3 && preset() >= 0 && count[1][2] == 0 && row_count(ADVANCED_ID, 3) == adv && row_count(ADVANCED_ID, 1) == count[1][1], "every setting has a row in the menu");
     printf("       Simple: %d sliders, %d switches. Advanced: %d sliders, %d switches\n", count[0][0], count[0][1], count[1][0], count[1][1]);
     CHECK_(near_(get_row(SIMPLE_ID, "Brightness"), 1) && near_(get_row(SIMPLE_ID, "Smoke Height"), 1) && get_row(SIMPLE_ID, "Use Game Lighting") > .5f, "a file from before 3.0 gets the new settings");
     CHECK_(near_(get_row(SIMPLE_ID, "Tire Warm-Up"), 2.5f) && near_(get_row(SIMPLE_ID, "Asphalt Smoke Amount"), 2), "the player's own values are kept");
@@ -99,8 +100,34 @@ template<class F> int test_menu(F render, bool original)
     bool all = true;
     for (auto& s : smoke::SETTINGS) all &= near_(get_value(s, c), get_value(s, d));
     CHECK_(all, "both pages back to defaults");
+    CHECK_(preset() == smoke::REALISTIC, "both pages back to defaults: Realistic");
+    // The presets, all the way: menu, file, and the smoke mod that reads the file.
+    {
+        const auto disk = [] { std::ifstream f("Fluid Smoke Dynamics.ini"); return smoke::Looks::read(std::string((std::istreambuf_iterator<char>(f)), {})); };
+        const auto shown = [&](const smoke::Values& v) { bool k = true; for (size_t i = 0; i < smoke::SETTING_COUNT; i++) { auto& s = smoke::SETTINGS[i]; k &= near_(get_row(s.page ? ADVANCED_ID : SIMPLE_ID, s.label), v[i]); } return k; };
+        set_row(SIMPLE_ID, "Opacity", 2.35f); set_row(ADVANCED_ID, "Puff Strength", .33f); set_row(SIMPLE_ID, "View Distance", 120); wait();
+        CHECK_(preset() == smoke::OWN, "a changed slider makes it Own Settings");
+        const smoke::Values mine = disk().now; printf("       own: View Distance %g in the file, %g in the menu; Opacity %g\n", mine[std::find_if(std::begin(smoke::SETTINGS), std::end(smoke::SETTINGS), [](auto& s) { return !strcmp(s.key, "RenderDistance"); }) - std::begin(smoke::SETTINGS)], get_row(SIMPLE_ID, "View Distance"), get_row(SIMPLE_ID, "Opacity"));
+        for (int k : {1, 0, 2, 1}) {
+            set_row(SIMPLE_ID, smoke::LOOK_LABEL, float(k)); wait();
+            const smoke::Values want = smoke::Looks::with(mine, k); const auto d_ = disk(); bool fits = d_.look == k; for (size_t i = 0; i < smoke::SETTING_COUNT; i++) fits &= smoke::alike(d_.now[i], want[i]);
+            char m[120]; snprintf(m, sizeof m, "%s: exactly its values in the menu and in the file", smoke::LOOK_NAMES[k]);
+            if (d_.look != k || preset() != k) printf("       the menu shows %d, the file %d\n", preset(), d_.look);
+            for (size_t i = 0; i < smoke::SETTING_COUNT; i++) { auto& s = smoke::SETTINGS[i]; const float in = get_row(s.page ? ADVANCED_ID : SIMPLE_ID, s.label); if (!smoke::alike(d_.now[i], want[i]) || !near_(in, want[i])) printf("       %s: file %g, menu %g, wanted %g\n", s.key, d_.now[i], in, want[i]); }
+            CHECK_(fits && preset() == k && shown(want) && near_(get_row(SIMPLE_ID, "View Distance"), 120), m);
+        }
+        CHECK_(render(20) > 10, "the smoke runs with a preset");
+        set_row(SIMPLE_ID, smoke::LOOK_LABEL, float(smoke::OWN)); wait();
+        CHECK_(preset() == smoke::OWN && shown(mine), "Own Settings brings everything back");
+        set_row(SIMPLE_ID, smoke::LOOK_LABEL, 2); wait(); set_row(SIMPLE_ID, "Opacity", 1.5f); wait();
+        CHECK_(preset() == smoke::OWN && near_(get_row(SIMPLE_ID, "Opacity"), 1.5f) && near_(get_row(SIMPLE_ID, "Shadows"), 1.2f), "a slider changed in OLD: Own Settings, starting from OLD");
+        press(SIMPLE_ID, "Bring Back Earlier Own Settings"); wait();
+        CHECK_(shown(mine), "and the earlier own values can be brought back");
+        press(SIMPLE_ID, "Restore Defaults"); wait(); CHECK_(preset() == smoke::OWN, "one page restored, the other differs: Own Settings");
+        press(ADVANCED_ID, "Restore Defaults"); wait(); CHECK_(preset() == smoke::REALISTIC, "both restored: Realistic");
+    }
     menu_fn<void (*)()>("forget_all")(); wait();
-    CHECK_(row_count(ADVANCED_ID, 3) == adv, "the pages come back after the menu was reloaded");
+    CHECK_(row_count(ADVANCED_ID, 3) == adv && preset() == smoke::REALISTIC, "the pages come back after the menu was reloaded");
     return bad;
 }
 
