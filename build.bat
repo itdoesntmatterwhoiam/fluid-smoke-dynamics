@@ -7,5 +7,6 @@ if not defined VCINSTALLDIR if not defined VCV (echo Visual Studio with C++ was 
 if not defined VCINSTALLDIR call "%VCV%" >nul || exit /b 1
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release || exit /b 1
 cmake --build build || exit /b 1
+if not exist package\files mkdir package\files
 copy /y "build\Fluid Smoke Dynamics.asi" package\files\ >nul
 copy /y "build\Fluid Smoke Dynamics Menu.asi" package\files\ >nul
