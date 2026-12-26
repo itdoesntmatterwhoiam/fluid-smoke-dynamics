@@ -23,6 +23,16 @@ https://github.com/user-attachments/assets/57d2c256-ac93-43a3-a455-2ebd7f9ea285
 
 Every cloud is simulated in 3D. Based on **Volumetric Drift Smoke 2.3 by robin00795**, who made the original mod and the core this one is built on.
 
+## Photos
+
+![Day and night burnouts in the game, with headlights and blue underglow in the smoke](docs/photos.jpg)
+
+*In the game, recorded with an earlier version.*
+
+![Test scenes: smoke from a scooter, a motorbike, cars and trucks in 4.0 and 4.1](docs/test_tire_sizes.png)
+
+*Test scenes outside the game: since 4.1, the size of the smoke follows the size of the tire.*
+
 ## What to go and try
 
 **Drifting.** Smoke peels off whichever tires are really skidding, front or rear, slams into the road, spreads and rolls outwards.
