@@ -14,7 +14,8 @@
 #include <mutex>
 #include <string>
 #include <thread>
-#include "../src/settings.hpp"
+#include "../src/presets.hpp"
+#include "../src/version.hpp"
 namespace fs = std::filesystem;
 
 // Same layout as vise_menu_ext_v1 in VISE's sdk/examples/custom_menu_plugin.cpp (menu extension ABI 1.2).
@@ -46,13 +47,12 @@ using namespace smoke;
 
 namespace {
 constexpr size_t COUNT = SETTING_COUNT;
-constexpr const char* MARK = "; Fluid Smoke Dynamics settings, written by the ViSE menu.";
-using Values = std::array<float, COUNT>;
 HMODULE self;
 fs::path ini;
-std::mutex mx; // guards values, dirty, changed_at, reset
-Values values;
-bool dirty = false;
+std::mutex mx; // guards looks, dirty, changed_at, reset, chosen, back, refill
+Looks looks; // the values of all sliders, and which preset they belong to
+bool dirty = false, back = false, refill = false;
+int chosen = -1;
 ULONGLONG changed_at = 0;
 unsigned reset = 0;
 HANDLE stop_event = nullptr;
@@ -62,28 +62,22 @@ std::thread& worker = *new std::thread; // never destroyed: the game may exit wi
 fs::file_time_type seen{};
 const MenuExt* attached = nullptr;
 std::array<Handle, COUNT> rows{};
-Handle pages[PAGES]{};
-
-float fit(const Setting& s, float v) { return s.flag ? (v > .5f ? 1.f : 0.f) : std::clamp(s.names ? std::round(v) : v, s.lo, s.hi); }
-Values from(Conf c)
-{
-    Values v;
-    for (size_t i = 0; i < COUNT; i++) v[i] = get_value(SETTINGS[i], c);
-    return v;
-}
+Handle pages[PAGES]{}, preset_row = 0;
 
 void store(void* user, float v)
 {
     const auto i = size_t(user);
     if (!std::isfinite(v)) return;
     std::lock_guard g(mx);
-    values[i] = fit(SETTINGS[i], v);
+    refill |= looks.change(i, v); // a changed slider makes it Own Settings
     dirty = true;
     changed_at = GetTickCount64();
 }
 void VISE_CALL on_float(void* user, float v) { store(user, v); }
 void VISE_CALL on_toggle(void* user, int32_t v) { store(user, v ? 1.f : 0.f); }
 void VISE_CALL on_list(void* user, int32_t v) { store(user, float(v)); }
+void VISE_CALL on_preset(void*, int32_t v) { std::lock_guard g(mx); chosen = v; }
+void VISE_CALL on_back(void*) { std::lock_guard g(mx); back = true; }
 void VISE_CALL on_reset(void* user) { std::lock_guard g(mx); reset |= 1u << size_t(user); }
 
 // Reads the file when it changed. True when it did.
@@ -94,21 +88,19 @@ bool load()
     if (e || t == seen) return false;
     std::ifstream f(ini);
     if (!f) return false;
-    std::string first;
-    std::getline(f, first);
-    f.seekg(0);
+    const std::string text((std::istreambuf_iterator<char>(f)), {});
     bool before_3 = false;
-    const Values n = from(parse_ini(f, &before_3));
+    const Looks n = Looks::read(text, &before_3);
     seen = t;
     std::lock_guard g(mx);
     if (dirty) return false; // the player is moving a slider: that wins and is saved next
-    values = n;
-    dirty = before_3 || !first.starts_with(MARK); // write it out with every setting
+    looks = n;
+    dirty = before_3 || !text.starts_with(MARK) || text.find("SmokePreset") == text.npos; // write it out with every setting
     return true;
 }
 
 // Writes beside the file and swaps, so the smoke mod never reads half a file. The first foreign file is kept.
-bool save(const Values& v)
+bool save(const Looks& l)
 {
     std::error_code e;
     if (fs::exists(ini, e)) {
@@ -122,17 +114,7 @@ bool save(const Values& v)
     temp += L".tmp";
     {
         std::ofstream f(temp, std::ios::trunc);
-        f << MARK << "\n; You can also edit and save this file while playing. Your own comments are lost when the menu writes it.\n";
-        const char* group = "";
-        for (size_t i = 0; i < COUNT; i++) {
-            const Setting& s = SETTINGS[i];
-            const char* key = s.old_key ? s.old_key : s.key; // the old names, so version 2.3 can read the file too
-            if (strcmp(group, s.group)) f << "\n; --- " << (s.page == SIMPLE ? "Simple" : "Advanced") << ": " << (group = s.group) << "\n";
-            char line[320];
-            if (s.flag) snprintf(line, sizeof line, "%s = %d ; %s. %s\n", key, int(v[i]), s.label, s.help);
-            else snprintf(line, sizeof line, "%s = %.6g ; %s, %g to %g. %s\n", key, v[i], s.label, s.lo, s.hi, s.help);
-            f << line;
-        }
+        write_settings(f, l);
         f.close();
         if (!f) return false;
     }
@@ -144,17 +126,17 @@ bool save(const Values& v)
 
 void save_if_needed(bool now)
 {
-    Values v;
+    Looks v;
     ULONGLONG at;
     {
         std::lock_guard g(mx);
         if (!dirty || (!now && GetTickCount64() - changed_at < 500)) return;
-        v = values;
+        v = looks;
         at = changed_at;
     }
     if (!save(v)) return;
     std::lock_guard g(mx);
-    if (at == changed_at && v == values) dirty = false;
+    if (at == changed_at && v.now == looks.now && v.look == looks.look) dirty = false;
 }
 
 // Keeps vise-menu loaded while it is being used.
@@ -174,7 +156,9 @@ struct Menu {
 void show(const MenuExt* e)
 {
     Values v;
-    { std::lock_guard g(mx); v = values; }
+    int look;
+    { std::lock_guard g(mx); v = looks.now; look = looks.look; }
+    e->set_list_index(preset_row, look);
     for (size_t i = 0; i < COUNT; i++)
         if (SETTINGS[i].flag) e->set_toggle_state(rows[i], v[i] > .5f);
         else if (SETTINGS[i].names) e->set_list_index(rows[i], int32_t(v[i]));
@@ -188,12 +172,14 @@ void attach(const MenuExt* e)
     static const char* const help[] = {"The main settings: look, realism, height, dispersion, quality, duration, gravity, speed, wind and performance.",
                                        "Fine tuning: emission, tires, air movement, detail, light and rendering."};
     Values v;
-    { std::lock_guard g(mx); v = values; }
+    int look;
+    { std::lock_guard g(mx); v = looks.now; look = looks.look; }
     bool ok = true;
     Handle h = 0;
     for (size_t p = 0; p < PAGES; p++) {
         pages[p] = 0;
         ok = ok && e->register_submenu(id[p], title[p], help[p], &pages[p]) == VISE_OK;
+        if (p == SIMPLE) ok = ok && e->register_list(id[p], LOOK_LABEL, LOOK_HELP, LOOK_NAMES, LOOKS, look, on_preset, nullptr, &preset_row) == VISE_OK;
         const char* group = "";
         for (size_t i = 0; ok && i < COUNT; i++) {
             const Setting& s = SETTINGS[i];
@@ -204,7 +190,8 @@ void attach(const MenuExt* e)
                                     : e->register_float(id[p], s.label, s.help, v[i], s.lo, s.hi, s.step, on_float, (void*)i, &rows[i])) == VISE_OK;
         }
         ok = ok && e->register_header(id[p], "Defaults", &h) == VISE_OK &&
-             e->register_action(id[p], "Restore Defaults", "Puts every setting on this page back to its default.", on_reset, (void*)p, &h) == VISE_OK;
+             e->register_action(id[p], "Restore Defaults", "Puts every setting on this page back to its default, the values of Realistic.", on_reset, (void*)p, &h) == VISE_OK;
+        if (p == SIMPLE) ok = ok && e->register_action(id[p], "Bring Back Earlier Own Settings", "Brings back the look settings you had before a slider changed inside a preset, or Restore Defaults, replaced them. Press it again to undo.", on_back, nullptr, &h) == VISE_OK;
     }
     if (ok) attached = e;
     else for (auto x : pages) if (x) e->unregister_submenu(x);
@@ -217,13 +204,16 @@ void run()
         bool refresh = false;
         {
             std::lock_guard g(mx);
-            if (reset) {
-                const Values d = from({});
-                for (size_t i = 0; i < COUNT; i++) if (reset >> SETTINGS[i].page & 1) values[i] = d[i];
-                reset = 0;
+            if (reset || chosen >= 0 || back) {
+                if (chosen >= 0) looks.choose(chosen);
+                if (reset) looks.restore(reset);
+                if (back) looks.bring_back();
+                reset = 0; chosen = -1; back = false;
                 dirty = refresh = true;
                 changed_at = GetTickCount64();
             }
+            refresh |= refill;
+            refill = false;
         }
         if (n % 5 == 0) refresh |= load();
         if (attached && (menu.e != attached || (n % 10 == 0 && menu.e->set_visible(rows[0], 1) != VISE_OK))) attached = nullptr; // menu was reloaded
@@ -251,12 +241,12 @@ extern "C" __declspec(dllexport) vise_status_t VISE_CALL vise_plugin_init(const 
         info->abi_major = 1;
         info->abi_minor = 0;
         info->name = text("fluid-smoke-dynamics-menu");
-        info->version = text("4.1.3");
+        info->version = text(SMOKE_VERSION_FULL);
         info->author = text("fluid-smoke-dynamics");
         wchar_t p[1024];
         GetModuleFileNameW(self, p, 1024);
         ini = settings_file(fs::path(p).parent_path());
-        values = from({});
+        looks = {};
         stop_event = CreateEventW(nullptr, TRUE, FALSE, nullptr);
         if (!stop_event) return VISE_ERR_INTERNAL;
         load();
