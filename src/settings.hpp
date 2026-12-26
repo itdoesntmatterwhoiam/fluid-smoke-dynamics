@@ -52,8 +52,12 @@ inline const Setting SETTINGS[] = {
     {SIMPLE, "Look", "BrightestSmoke", nullptr, "Brightest Smoke", "The brightest that smoke can get, compared with white paper in the same light. Real tire smoke is about 0.6. Not used by Classic.", .2f, 1, .05f, NUM(o.whitest)},
     {SIMPLE, "Look", "ShadowStrength", nullptr, "Shadows", "All shadows the smoke makes: on itself, and on the road, walls and cars, from the sun, the sky and lamps. 1 is realistic, 0 is none.", 0, 3, .05f, NUM(r.ShadowStrength)},
     {SIMPLE, "Realism", "GameLighting", nullptr, "Use Game Lighting", "Lights the smoke only with the light the game puts on the scene around it.", FLAG(o.gameLight)},
-    {SIMPLE, "Realism", "MaxRealism", nullptr, "MAX Realism", "Forces every lighting feature on at its true strength, with the highest quality the GPU Budget allows.", FLAG(o.maxReal)},
-    {SIMPLE, "Realism", "LightBeams", nullptr, "Flashlight and Headlight Beams", "Light beams in the smoke, from lamps that are on in the game. Their brightness is measured from the light they throw on the world. 1 is realistic, 0 is none.", 0, 3, .05f, NUM(o.beams)},
+    {SIMPLE, "Realism", "MaxRealism", nullptr, "MAX Realism", "Sets the solid lighting features to their true strength, with the highest quality the GPU Budget allows. Never touches effects that are not perfect yet: beams, sun shafts and World Shade stay as you set them.", FLAG(o.maxReal)},
+    {SIMPLE, "Realism", "LightBeamsOn", nullptr, "Flashlight and Headlight Beams", "Light beams in the smoke, from flashlights and headlights that are on in the game. Not perfect yet: their shape and brightness are guessed from the light on the road, so beams can be wrong or come late. MAX Realism does not change this.", FLAG(o.beamsOn)},
+    {SIMPLE, "Realism", "LightBeams", nullptr, "Beam Strength", "How bright those beams are. 1 is realistic. Changes only them, not Underglow.", 0, 3, .05f, NUM(o.beams)},
+    {SIMPLE, "Realism", "LightShaftsOn", nullptr, "Sun Shafts (God Rays)", "Bright and dark shafts in sunlit smoke behind trees, posts and houses. Not perfect yet: the mod only knows what the camera sees, so shafts change when you turn it. MAX Realism does not change this.", FLAG(o.shaftsOn)},
+    {SIMPLE, "Realism", "LightShafts", nullptr, "Sun Shaft Strength", "How dark the shade between the shafts is. 1 takes all sun from it.", 0, 1, .05f, NUM(o.shafts)},
+    {SIMPLE, "Realism", "WorldShade", nullptr, "World Shade in Smoke", "Carries every shadow on the road up into the smoke above it. Not perfect yet: if the mod is wrong about where the sun is, dark bands stand in the smoke with no cause. Off: smooth, steady light, still darker under roofs and beside houses. MAX Realism does not change this.", FLAG(o.worldShade)},
     {SIMPLE, "Realism", "Underglow", nullptr, "Underglow in Smoke", "Lights smoke with the glow under your car and the nearest other car. Color and strength are measured from the glow on the road; the car's body and wheels cast shadows. 1 is realistic, 0 is none.", 0, 3, .05f, NUM(o.underglow)},
     {SIMPLE, "Realism", "UnderglowShadow", nullptr, "Underglow Shadow", "How dark the shadow is that your car throws into its own glowing smoke. 1 is realistic, 2 is stronger, 0 is no car shadow. The glow beside the car stays the same.", 0, 2, .05f, NUM(o.glowShadow)},
     {SIMPLE, "Shape", "SmokeHeight", nullptr, "Smoke Height", "0 is Low: a foot at most. 1 is Medium: about the roof of the car. 2 is High: well above the car. 3 is Uncapped: old smoke keeps rising, up to 40 m, and goes where the game's wind takes it.", 0, 3, 1, NUM(o.level), HEIGHTS},
@@ -110,7 +114,7 @@ inline const Setting SETTINGS[] = {
     {SIMPLE, "Duration", "MaximumLifetime", nullptr, "Maximum Lifetime", "The most seconds any smoke, dust or haze can stay in the air. It thins out sooner to be gone by then. At 600, haze in closed air follows Session Haze Time alone.", 5, 600, 5, NUM(o.maxLife)},
     {SIMPLE, "Duration", "HotTrackSmoke", nullptr, "Hot Track Smoke", "Low, dense smoke that keeps coming off the hot rubber your tires left on the road. 1 is realistic, 0 is none.", 0, 5, .1f, NUM(o.hotTrack)},
     {SIMPLE, "Duration", "HotTrackSeconds", nullptr, "Hot Track Time", "Seconds until the tire tracks have cooled and stop smoking. Rain cools them sooner.", 1, 60, 1, NUM(o.hotSeconds)},
-    {SIMPLE, "Duration", "SessionHaze", nullptr, "Session Haze", "Light fog that smoke leaves behind in closed air, such as a garage. Outside there is none: smoke thins out and is gone. 0 is none.", 0, 4, .1f, NUM(o.haze)},
+    {SIMPLE, "Duration", "SessionHaze", nullptr, "Session Haze", "Light fog that smoke leaves behind in closed air, inside a building. Outside there is none: smoke thins out and is gone. 0 is none.", 0, 4, .1f, NUM(o.haze)},
     {SIMPLE, "Duration", "SessionHazeMinutes", nullptr, "Session Haze Time", "Minutes until half of the haze in closed air has settled.", .5f, 20, .5f, NUM(o.hazeMinutes)},
     {SIMPLE, "Tires", "TireHeat", nullptr, "Tire Heat", "On: a tire has to get hot before it smokes. Harder skids heat it faster, rolling cools it, and a short chirp makes no smoke. Works for every tire of every vehicle. Off: only counts how long it slides.", FLAG(o.tireHeat)},
     {SIMPLE, "Tires", "WarmUpSeconds", "Chauffe", "Tire Warm-Up", "Seconds of a normal burnout before the tires smoke fully.", .2f, 5, .1f, NUM(o.warmUp)},
@@ -149,6 +153,7 @@ inline const Setting SETTINGS[] = {
     {ADVANCED, "Tires and Car", "WheelSwirlWidth", nullptr, "Swirl Width", "Width of the air spun by the wheel, in meters.", .12f, .8f, .01f, NUM(r.WheelSwirlWidth)},
     {ADVANCED, "Tires and Car", "WheelWake", nullptr, "Wheel Wake", "Curling air left behind each wheel.", 0, 3, .05f, NUM(r.WheelWake)},
     {ADVANCED, "Tires and Car", "BodyProtection", "Carrosserie", "Keep Off Bodywork", "1 keeps smoke from showing over the car body, 0 lets it.", 0, 1, .05f, NUM(o.body)},
+    {ADVANCED, "Tires and Car", "TireLog", nullptr, "Tire Log", "Only for finding faults. Writes ten times a second what every tire of your car and of the three nearest vehicles does, and why it smokes, into Fluid Smoke Dynamics Tires.csv next to the settings.", FLAG(o.tireLog)},
     {ADVANCED, "Tires and Car", "TrafficStrength", nullptr, "Other Cars", "How much other cars push the smoke. 0 ignores them.", 0, 2, .05f, NUM(r.TrafficStrength)},
     {ADVANCED, "Air Movement", "TurbulenceScale", nullptr, "Turbulence Size", "Size of the swirls. Higher is larger.", .4f, 3, .05f, NUM(r.TurbulenceScale)},
     {ADVANCED, "Air Movement", "MotionSpeed", nullptr, "Turbulence Speed", "How fast swirls and details change.", 0, 3, .05f, NUM(r.MotionSpeed)},
@@ -163,7 +168,6 @@ inline const Setting SETTINGS[] = {
     {ADVANCED, "Detail", "DetailStrength", nullptr, "Detail Strength", "How visible the fine wisps are.", 0, 1.5f, .05f, NUM(r.DetailStrength)},
     {ADVANCED, "Detail", "SurfaceSoftness", nullptr, "Contact Softness", "Softens the smoke where it touches the road or a car, in meters.", .03f, .6f, .01f, NUM(o.softness)},
     {ADVANCED, "Game Lighting", "WorldLight", nullptr, "World Light", "Strength of the game's light on the smoke. 1 is true to the scene.", 0, 3, .05f, NUM(o.worldLight)},
-    {ADVANCED, "Game Lighting", "LightShafts", nullptr, "Light Shafts", "Dark shafts behind posts and trees. The game does not tell where the sun is or what blocks it, so they change when the camera turns. 0 is off. MAX Realism keeps them off.", 0, 1, .05f, NUM(o.shafts)},
     {ADVANCED, "Game Lighting", "Reflections", nullptr, "Smoke Reflections", "Shows the smoke in wet roads and car paint. 0 is off.", 0, 1, .05f, NUM(o.reflections)},
     {ADVANCED, "Light and Color", "SceneLight", "Lumiere", "Scene Light", "Only with Use Game Lighting off: how much light the smoke takes from its surroundings.", 1, 30, .25f, NUM(o.gain)},
     {ADVANCED, "Light and Color", "SceneColor", "SuiviCouleur", "Scene Color", "Only with Use Game Lighting off: how much the smoke takes on the color of its surroundings.", 0, 1, .05f, NUM(o.tint_)},
@@ -179,6 +183,7 @@ inline const Setting SETTINGS[] = {
     {ADVANCED, "Rendering", "AfterDLSS", "ApresDLSS", "Add Smoke After DLSS", "Off adds the smoke before DLSS. Try On if the smoke smears.", FLAG(after_dlss)},
     {ADVANCED, "Rendering", "SmoothGradients", nullptr, "Remove Color Banding", "Keeps dark smoke smooth at night instead of breaking up into steps of color.", FLAG(o.deband)},
     {ADVANCED, "Rendering", "Debug", nullptr, "Debug View", "Shows the measured scene light in the top left corner.", FLAG(o.debug)},
+    {ADVANCED, "Rendering", "ShowCeilings", nullptr, "Show Ceilings", "Only for finding faults. Draws what the mod knows around your car: ceilings green, another floor of the building blue, walls and pillars orange. Yellow is less certain: found without the game's rays. Walls are looked for while there is smoke.", FLAG(o.showCeilings)},
 };
 #undef NUM
 #undef FLAG
@@ -224,6 +229,9 @@ inline Conf parse_ini(std::istream& in, bool* before_3 = nullptr)
     const bool old = !found.contains("GameLighting");
     if (old) c.r.SmokeBrightness = 1;
     if (before_3) *before_3 = old;
+    // Files from before 4.1.6 (or the first 4.1.6) have no switches for beams, sun shafts and World Shade: these start off. A strength of 0 was the old way to switch off and becomes the
+    // usual strength, so the new switch does something; any other strength is the player's and stays.
+    if (!found.contains("WorldShade")) { if (c.o.beams <= 0) c.o.beams = Options{}.beams; if (c.o.shafts <= 0) c.o.shafts = Options{}.shafts; }
     return c;
 }
 
@@ -251,20 +259,18 @@ inline Conf with_preset(Conf c)
     c.o.reflections = std::min(c.o.reflections, p.reflections);
     return c;
 }
-// What "MAX Realism" stands for. The player's own settings are not changed.
+// What "MAX Realism" stands for. The player's own settings are not changed. It never switches on, off or up what is not perfect yet: beams, sun shafts and World Shade (a test checks that).
 inline Conf effective(Conf c)
 {
     if (!c.o.maxReal) return with_preset(c);
     c.o.gameLight = true;
     c.o.worldLight = c.o.reflections = 1;
-    c.o.shafts = 0; // followed through the picture, so they change with the view; the shade of houses and cars does not need them
     c.o.colour = {1, 1, 1};
     c.o.resolution = std::max(c.o.resolution, .8f);
     c.o.quality = std::max(c.o.quality, 1.5f);
     c.o.dropoff = std::max(c.o.dropoff, 6.f);
     c.o.oldQuality = std::max(c.o.oldQuality, .6f);
     c.o.budget = std::max(c.o.budget, 8.f);
-    c.o.beams = 1;
     c.r.SmokeBrightness = 1;
     c.r.ShadowStrength = 1;
     c.r.FineRaySteps = std::max(c.r.FineRaySteps, 128.f);

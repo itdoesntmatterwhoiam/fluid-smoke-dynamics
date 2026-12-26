@@ -40,7 +40,7 @@ cbuffer C:register(b0){
  float WindY,TrafficStrength,SmokeOpacity,SmokeBrightness;
  float ShadowStrength,BillowContrast,UpperErosion,DetailScale;
  float DetailStrength,FarStepScale,RenderDistance,FineRaySteps;
- float3 SmokeTint; float TintSuivi; float BurnJet,AmbGain,Young,Image; float4 Rolling; float4 CarBody; 
+ float3 SmokeTint; float TintSuivi; float BurnJet,AmbGain,Young,Image; float4 Rolling; float4 Caisse; 
  float4 Fx;    // game lighting on, how far light is followed in meters, light shafts, reflections
  float4 Ql;    // quality, seconds until old, quality of old smoke, height scale
  float4 Dsp;   // expansion 1/s, spread m2/s, night 0-1, size of the steps along light
@@ -59,16 +59,18 @@ cbuffer C:register(b0){
  float4 Num,Laid; // how many people and objects, how many of those tires; rubber laid down now by the four tires of the own car. Num.z: how much the kind of ground matters
  float4 SizeMore; // x: how many of those below have a jet of another width than a car. y: slowest fading allowed, 1/s: less than 1 % is left after the longest lifetime
  float4 Size[68]; // the four tires of the own car, then those of Tires. How much of each rubs the road, 1 is a normal car: width, length, radius of the wheel, share of the smoke
- float4 GroundList[11]; // kinds of ground: color, weight of their dust. PrevWheel.w and the second line of Tires hold the share of dust + 2 x the kind + 32 x the place where the measured color of the ground is kept
+ float4 Sols[11]; // kinds of ground: color, weight of their dust. PrevWheel.w and the second line of Tires hold the share of dust + 2 x the kind + 32 x the place where the measured color of the ground is kept
  float4 LayLow,LayHigh; // smoke near the road and up high: density, brightness, edges. w: how layers add up; the brightest smoke, as a share of white
  float4 DustKind[11]; // how solid the dust of each kind of ground looks
  float4 NearO,NearPrev,WideCorner; // the small box around the car: corner, how much it counts 0-1; corner a frame ago, 1: starts anew; corner of the fine grid
  float4 CarK;   // shape of the own car as seen in the picture. x: looking now, y: how much it is used, z: another car, start anew
- float4 WallK;  // walls. x: pieces found lately, y: 1 = there may be any, z: start anew
- float4 Walls[192]; // each piece 2: point x y, height it reaches, half width; direction it faces x y
+ float4 WallK;  // walls. x: pieces found lately, y: 1 = there may be any, z: start anew, w: rays are silent, look for walls in the picture
+ float4 Walls[192]; // each piece 2: point x y, height it reaches, half width; direction it faces x y, where it begins
  float4 AirO;   // squares of 3 m that were looked at for roofs and openings (air.hpp): corner x y, size, 1 = there is a roof somewhere
  float4 Air[1728]; // 24 x 24 squares, 3 each: wind x y, height of the ceiling, how closed off (below 0: outside); height of the floor, share of the rain, towards the next opening x y; wall in the east: meters from the middle (below 0 none), direction it faces; the same in the north
- // CarBody (body): half width, half length, protection. Rolling (roll): visible direction of the rear tires, 1 = two wheels one behind the other, strength, how far the smoke around them has turned
+ float4 AirLow[576]; // for each square: another floor of the building, height of its ceiling, up to where that reaches (far below: none); up to where the ceiling in Air reaches; height of the other floor
+ float4 Sw;    // switches. x: the sun map starts anew, w: the shade on the road reaches up into the smoke
+ // Caisse (body): half width, half length, protection. Rolling (roll): visible direction of the rear tires, 1 = two wheels one behind the other, strength, how far the smoke around them has turned
 };
 Texture3D<float4> SVel:register(t0); Texture3D<float4> SAdv:register(t1); Texture3D<float4> SCurl:register(t2);
 Texture3D<float4> SForced:register(t3); Texture3D<float> SDiv:register(t4); Texture3D<float> SPres:register(t5);
@@ -90,7 +92,7 @@ RWTexture2D<float> UZ:register(u1); RWTexture3D<float4> UA:register(u1);
 SamplerState L:register(s0); SamplerState W:register(s1);
 
 #define HOTRATE 1.6             // smoke per second that fully hot rubber gives off
-#define GROUND_Z P[1].w
+#define SOL P[1].w
 #define HS Ql.w
 #define HC HS                    // the grid has flatter cells for low smoke, and nothing else: the car, its wheels and the smoke source are always at their real place and size
 #define FLATNESS min(1,HS*1.2)  // low smoke rolls in a thinner layer
@@ -99,11 +101,11 @@ SamplerState L:register(s0); SamplerState W:register(s1);
 // The fine simulation runs in its own space: flat ground, and heights divided by the height scale.
 // The smoke therefore moves exactly as at full height and is shown lower, with finer detail in height.
 // The trail, the light and the camera use the real world.
-float3 Up(float3 w){return float3(w.xy,GROUND_Z+(w.z-GROUND_Z-dot(Gr.xy,w.xy-Gr.zw))/HS);}                     // world -> simulation
-float3 Down(float3 p){return float3(p.xy,GROUND_Z+dot(Gr.xy,p.xy-Gr.zw)+(p.z-GROUND_Z)*HS);}                   // simulation -> world
+float3 Up(float3 w){return float3(w.xy,SOL+(w.z-SOL-dot(Gr.xy,w.xy-Gr.zw))/HS);}                     // world -> simulation
+float3 Down(float3 p){return float3(p.xy,SOL+dot(Gr.xy,p.xy-Gr.zw)+(p.z-SOL)*HS);}                   // simulation -> world
 float3 Before(float3 p){float3 w=Down(p);w.z=GrMore.x+(w.z-GrMore.x-dot(GrOld.xy,w.xy-GrOld.zw))/GrMore.y;return w;} // same world point in last frame's simulation space
-float3 Flat(float3 w){return float3(w.xy,GROUND_Z+(w.z-dot(Gr.xy,w.xy-Gr.zw)-GROUND_Z)/HC);}                                 // wheels on a slope
-// Map of the walls, fixed to the world, 12.5 cm cells, same place as the sun map. x: how sure, y: height it reaches, zw: direction it faces
+float3 Flat(float3 w){return float3(w.xy,SOL+(w.z-dot(Gr.xy,w.xy-Gr.zw)-SOL)/HC);}                                 // wheels on a slope
+// Map of the walls, fixed to the world, 12.5 cm cells, same place as the sun map. x: there is one, y: height it reaches, z: 1 = known from the game, below: seen in the picture only, w: where it begins
 float4 WallMapAt(float2 g){float2 c=floor(g/.125);if(any(c<Sm.xy+1)||any(c>Sm.xy+1022))return 0;return SWall.Load(int3(fmod(fmod(c,1024)+1024,1024),0));}
 // The square under a roof that this place is in, or -1: outside. w: real world
 int AirSquare(float2 g){if(AirO.w<=0)return -1;float2 c=floor((g-AirO.xy)/AirO.z);if(any(c<0)||any(c>23))return -1;return (int)(c.y*24+c.x)*3;}
@@ -113,14 +115,16 @@ int AirNo(float2 g){if(AirO.w<=0)return -1;float2 u=(g-AirO.xy)/AirO.z,c=floor(u
  const float n=Air[i+2].z,s=Air[i-72+2].z;if(n>=0&&q.y>n)i+=72;else if(s>=0&&q.y+AirO.z<s)i-=72;else return i;
  const float e2=Air[i+2].x,w2=Air[i-3+2].x;if(e2>=0&&q.x>e2)i+=3;else if(w2>=0&&q.x+AirO.z<w2)i-=3;return i;}
 int Under(float3 w){int i=AirNo(w.xy);if(i<0||Air[i].w<0||w.z>Air[i].z+.3||w.z<Air[i+1].x-1.5)return -1;return i;}
-bool InRoof(float3 w){int i=AirNo(w.xy);return i>=0&&Air[i].w>=0&&w.z>Air[i].z-.05&&w.z<Air[i].z+.8;}
-bool WallAt(float3 w){if(WallK.y<=0)return false;if(InRoof(w))return true;float4 m=WallMapAt(w.xy);return m.x>0&&w.z<m.y;}   // w: real world
-float RainAt(float3 w){int i=Under(w);return i<0?Wind.w:Wind.w*Air[i+1].y;}
+// Is there a ceiling between two heights? The cells of the smoke are up to 1.7 m tall high above the ground, so asking at their middle alone could miss it.
+bool RoofBetween(float2 g,float a,float b){int i=AirNo(g);if(i<0)return false;const float4 q=AirLow[i/3];const float lo=min(a,b),hi=max(a,b);return (Air[i].w>=0&&hi>Air[i].z-.05&&lo<q.z)||(q.y>-1e8&&hi>q.x-.05&&lo<q.y);}
+bool InRoof(float3 w){return RoofBetween(w.xy,w.z,w.z);}
+bool WallAt(float3 w){if(WallK.y<=0)return false;if(InRoof(w))return true;float4 m=WallMapAt(w.xy);return m.x>0&&w.z<m.y&&w.z>m.w;}   // w: real world
+float RainAt(float3 w){int i=Under(w);if(i<0&&AirO.w>0){const int n=AirNo(w.xy);if(n>=0&&AirLow[n/3].y>-1e8&&w.z<AirLow[n/3].x&&w.z>AirLow[n/3].w-1.5)return 0;}return i<0?Wind.w:Wind.w*Air[i+1].y;}
 float ClosedAt(float3 w){int i=Under(w);return i<0?0:Air[i].w;}
 // The wind that reaches a place. Under a roof: what blows through, eddies at an opening, and there warm air that leaves at the top while fresh air comes in below.
 float2 AirWind(float3 w){int i=Under(w);if(i<0)return Wind.xy;float2 e=Air[i+1].zw;float h=saturate((w.z-Air[i+1].x)/max(Air[i].z-Air[i+1].x,1)),s=length(Wind.xy);
  return Air[i].xy+e*(.30*Air[i].w*lerp(-1,1,smoothstep(.35,.7,h))+.12*min(s,8)*sin(Time*.8+dot(w.xy,float2(.9,1.3))));}
-bool Solid(float3 c);float Jit(uint2 id);int BeamN();float3 BeamSurf(int b,float3 p,float3 n);
+bool Solid(float3 c);float Jit(uint2 id);int BeamN();bool Drawn(int b);float3 BeamSurf(int b,float3 p,float3 n);
 // Air dragged around by a spinning rear tire. Position around the wheel: x outwards along the axle, y distance from the axle, z angle travelled with the tread since the contact patch (0-2pi).
 // Everything around a wheel is worked out for that of a car and scaled to its real size: Taller() is how much higher its axle is, Broad() how much wider the air it turns.
 float Taller(int k){return .33*(Size[k].z-1);}
@@ -159,7 +163,7 @@ float3 TintMass(float3 w,float3 o){float3 c=TCell(w,o);if(any(c<.5)||any(c>TN-.5
 // What a puff is made of. x: weight, y: share of dust from loose ground; 0 is tire smoke. z: how solid that dust looks, w: how fast it fades. All three times the share of dust.
 float DustOf(float p){p=abs(p);return p-2*floor(p*.5);}int KindOf(float p){return min(int(abs(p)*.5)&15,10);}int PlaceOf(float p){return 192+(int(abs(p)/32)&63);}
 float RubberOf(float p){return floor(abs(p)/2048)/63;}   // of what the tire gives off, the share that is burning rubber; the rest is dust
-float4 Stuff(float p){int g=KindOf(p);return g<5?0:float4(float2(GroundList[g].w,1)*saturate(DustOf(p)*2.5*Num.z),DustKind[g].x,DustKind[g].y)*(1-RubberOf(p));}
+float4 Stuff(float p){int g=KindOf(p);return g<5?0:float4(float2(Sols[g].w,1)*saturate(DustOf(p)*2.5*Num.z),DustKind[g].x,DustKind[g].y)*(1-RubberOf(p));}
 float4 StuffMass(float3 w,float3 o){float3 c=TCell(w,o);if(any(c<.5)||any(c>TN-.5))return 0;return SStuff.SampleLevel(L,c/TN,0);}
 float4 StuffAt(float3 w,float3 o){float4 m=StuffMass(w,o);return m.y<=0?0:clamp(m/max(TrailSample(w,o).x,1e-5),0,float4(1,1,2,8));}
 // Can a color seen behind a tire be that kind of loose ground? Black rubber, a shadowed gap or the gray of a road next to it can not. 5 dirt, 6 mud, 7 sand, 8 gravel, 9 grass, 10 snow
@@ -183,11 +187,11 @@ float FineWeight(float3 w,float3 o){float3 d=min(w-o,o+EXT-w);return smoothstep(
 static const float AGE=6;                  // smoke age is stored as mass * exp(-age / AGE)
 // Smooth random motion over time. Never a regular beat: that would stack up as stripes in the rising smoke.
 float Wander(float x){float i=floor(x),f=x-i;f=f*f*(3-2*f);float2 h=frac(sin(float2(i,i+1)*12.9898)*43758.547);return lerp(h.x,h.y,f);}
-float UpperPlume(float3 w){return smoothstep(UpperStart,UpperStart+max(.5,UpperTransition),w.z-GROUND_Z);}
+float UpperPlume(float3 w){return smoothstep(UpperStart,UpperStart+max(.5,UpperTransition),w.z-SOL);}
 // Smoke near the road and smoke up high each have their own look. In between it is a mix of the two, by the real height over the road.
 // Dust is no smoke: it is thinner, softer and has no billows. w: share of dust.
 static float3 LastAt=1e9;static float2 LastDust=float2(0,1);   // the dust grid has 50 cm cells: samples within 15 cm share one look at it
-float4 Layer(float3 w){float4 l=lerp(LayLow,LayHigh,smoothstep(UpperStart,UpperStart+max(.5,UpperTransition),w.z-GROUND_Z-dot(Gr.xy,w.xy-Gr.zw)));l.w=0;
+float4 Layer(float3 w){float4 l=lerp(LayLow,LayHigh,smoothstep(UpperStart,UpperStart+max(.5,UpperTransition),w.z-SOL-dot(Gr.xy,w.xy-Gr.zw)));l.w=0;
  if(Num.w>.5){float3 g=w-LastAt;if(dot(g,g)>.0225){LastAt=w;LastDust=float2(0,1);float4 m=StuffMass(w,TrailO);if(m.y>1e-6)LastDust=float2(saturate(m.y/max(TrailSample(w,TrailO).x,1e-5)),clamp(m.z/m.y,0,2));}
   float s=LastDust.x;l.x*=lerp(1,LastDust.y,s);l.z*=lerp(1,.45,s);l.w=s;}return l;}
 // Strong wind tears smoke apart, the usual breeze does not.
@@ -197,7 +201,7 @@ float GlisseLat(int k){return dot(P[4].xyz+cross(float3(0,0,SimYaw),P[10+k].xyz-
 float RoundBox(float3 q,float3 e,float r){float3 d=abs(q)-e+r;return length(max(d,0))+min(max(d.x,max(d.y,d.z)),0)-r;}
 float CarShape(float3 q,float3 e){float nose=smoothstep(.45,1,abs(q.y)/e.y);   // tapers towards both ends
  float lo=RoundBox(q+float3(0,0,e.z*.36),float3(e.x*(1-.14*nose),e.y,e.z*.64),min(.34,e.z*.6)),hi=RoundBox(q-float3(0,-e.y*.08,e.z*.42),float3(e.x*.78,e.y*.5,e.z*.58),min(.3,e.z*.5));return min(lo,hi);}
-float RealZ(float z){return GROUND_Z+(z-GROUND_Z)*HC;}
+float RealZ(float z){return SOL+(z-SOL)*HC;}
 // The body of the own car as the camera has seen it: 32 x 64 x 24 cells of about 7 cm that belong to the car. Distance to its surface, see CarSee.
 static const float3 CD=float3(32,64,24);
 float3 CarE(){return float3(P[2].w,P[3].w,P[4].w)+.25;}float3 CarUp(){return cross(P[2].xyz,P[3].xyz);}
@@ -206,25 +210,25 @@ float OwnAt(float3 p){float3 q=p-P[1].xyz;if(any(abs(q)>float3(9,9,4)))return 9;
 float OwnShape(float3 w){return OwnAt(float3(w.xy,RealZ(w.z)));}
 float OtherAt(float3 p,int i){int b=i*4;float3 q=p-Traffic[b].xyz;if(any(abs(q)>float3(9,9,4)))return 9;return CarShape(float3(dot(q,Traffic[b+1].xyz),dot(q,Traffic[b+2].xyz),q.z),float3(Traffic[b].w,Traffic[b+1].w,Traffic[b+2].w));}
 float OtherShape(float3 w,int i){return OtherAt(float3(w.xy,RealZ(w.z)),i);}
-int InOther(float3 w){[loop]for(int i=0;i<(int)TrafficCount;i++)if(OtherShape(w,i)<0)return i;return -1;}
+int DansAutre(float3 w){[loop]for(int i=0;i<(int)TrafficCount;i++)if(OtherShape(w,i)<0)return i;return -1;}
 // How much a moving car lets smoke pass: it is hidden inside the body, so nothing is cut out of the cloud.
 float Passing(float3 v){return smoothstep(2,5,length(v.xy));}
-float PassAt(float3 c){float3 w=WorldCell(c);if(w.z<GROUND_Z+.03||WallAt(Down(w)))return 0;float k=1;if(OwnShape(w)<.05||Solid(c)&&InOther(w)<0)k=Passing(P[4].xyz);int a=TrafficStrength>0?InOther(w):-1;if(a>=0)k=min(k,Passing(Traffic[a*4+3].xyz));return k;}
+float PassAt(float3 c){float3 w=WorldCell(c);if(w.z<SOL+.03||WallAt(Down(w)))return 0;float k=1;if(OwnShape(w)<.05||Solid(c)&&DansAutre(w)<0)k=Passing(P[4].xyz);int a=TrafficStrength>0?DansAutre(w):-1;if(a>=0)k=min(k,Passing(Traffic[a*4+3].xyz));return k;}
 // Smoke is not drawn inside a car body, wherever the car is now. Nothing is left behind when it drives on.
-float Outside(float3 p){if(p.z>GROUND_Z+4)return 1;float own=lerp(1,smoothstep(-.16,.02,OwnAt(p)),CarBody.z),d=9;{[loop]for(int k=0;k<4;k++){float3 a=AtWheel(p,k);if(abs(a.x)<.45)own=max(own,smoothstep(.56,.46,a.y));}}[loop]for(int i=0;i<(int)TrafficCount;i++)d=min(d,OtherAt(p,i));return own*smoothstep(-.16,.02,d);}
+float Outside(float3 p){if(p.z>SOL+4)return 1;float own=lerp(1,smoothstep(-.16,.02,OwnAt(p)),Caisse.z),d=9;{[loop]for(int k=0;k<4;k++){float3 a=AtWheel(p,k);if(abs(a.x)<.45)own=max(own,smoothstep(.56,.46,a.y));}}[loop]for(int i=0;i<(int)TrafficCount;i++)d=min(d,OtherAt(p,i));return own*smoothstep(-.16,.02,d);}
 bool Solid(float3 c){
- float3 w=WorldCell(c),q=w-P[1].xyz;if(w.z<GROUND_Z+.03)return true;if(TrafficStrength>0&&InOther(w)>=0)return true;
- if(OwnShape(w)<(CarBody.x-P[2].w)*.6&&w.z>GROUND_Z+.26/HC){
+ float3 w=WorldCell(c),q=w-P[1].xyz;if(w.z<SOL+.03)return true;if(TrafficStrength>0&&DansAutre(w)>=0)return true;
+ if(OwnShape(w)<(Caisse.x-P[2].w)*.6&&w.z>SOL+.26/HC){
   for(int k=0;k<4;k++){float3 r=w-Flat(P[10+k].xyz)-float3(0,0,(.11+Taller(k))/HC);r.z*=HC;float a=dot(r,P[3].xyz);if(a*a+r.z*r.z<.27*Size[k].z*Size[k].z)return false;}   // open wheel arch
   return true;}
  return WallAt(Down(w));
 }
 static const float WHIRLSMOKE=1,FED=1.19;   // FED: the smoke that used to come from air streaming apart now comes from the tires
-float3 WallVel(float3 c){float3 w=WorldCell(c);if(w.z<GROUND_Z+.03)return 0;int a=TrafficStrength>0?InOther(w):-1;if(a>=0)return Traffic[a*4+3].xyz+(Cam.w>0?cross(float3(0,0,Traffic[a*4+3].w),w-Traffic[a*4].xyz):0);if(WallAt(Down(w)))return 0;return P[4].xyz+cross(float3(0,0,SimYaw),w-P[1].xyz);}
+float3 WallVel(float3 c){float3 w=WorldCell(c);if(w.z<SOL+.03)return 0;int a=TrafficStrength>0?DansAutre(w):-1;if(a>=0)return Traffic[a*4+3].xyz+(Cam.w>0?cross(float3(0,0,Traffic[a*4+3].w),w-Traffic[a*4].xyz):0);if(WallAt(Down(w)))return 0;return P[4].xyz+cross(float3(0,0,SimYaw),w-P[1].xyz);}
 // The game's wind: slower near the ground, with gusts that travel along with it.
 float2 WindAt(float3 w){float2 u=AirWind(Down(w));float s=length(u);if(s<.01)return 0;float2 d=u/s,q=w.xy-u*Time;
  float g=sin(dot(q,d)*.55+sin(q.y*.31)*1.7)*.6+sin(dot(q,float2(-d.y,d.x))*.8+dot(q,d)*.23+Time*.4)*.4;
- float zh=(w.z-GROUND_Z)*HS,h=lerp(.45,1,saturate(zh/2.5))*pow(max(1,zh/6),.22);return (u*(1+g*Wind.z*.8)+float2(-d.y,d.x)*(s*Wind.z*.35*sin(Time*.9+dot(q,d)*.4)))*h;}
+ float zh=(w.z-SOL)*HS,h=lerp(.45,1,saturate(zh/2.5))*pow(max(1,zh/6),.22);return (u*(1+g*Wind.z*.8)+float2(-d.y,d.x)*(s*Wind.z*.35*sin(Time*.9+dot(q,d)*.4)))*h;}
 // How fast a puff fades, 1/s. Smoke mixes away, the more the higher it is. Dust is solid grains: light dirt hangs in the air at any height until the wind takes it, heavy gravel drops out of it.
 float Fade(float3 w,float4 s){float de=max(SmokeDecay(w),SizeMore.y);if(s.y<=.001)return de;float lo=(1+RainAt(Down(w))*2)*.69314718/max(.3,LowerHalfLife);return lerp(de,min(de,lo)*lerp(.18,2.8,pow(saturate(Heavy(s.xy)),1.3))*s.w/s.y,saturate(s.y))+SizeMore.y*saturate(s.y);}
 float WindPull(float3 w){return (.1+.6*saturate(length(AirWind(Down(w)))/2.5))*AirDrag;}   // how fast smoke takes on the speed of the wind, 1/s
@@ -324,12 +328,12 @@ float4 Noise4(float3 p);
  m=Grid(SMat,prev).xyz;}
  #endif
  float upper=UpperPlume(w);v*=exp(-.15*AirDrag*dt);v.xy+=(WindAt(w)-v.xy)*(1-exp(-dt*WindPull(w)))*saturate((m.x+m.z)*4+.15);
- float rise=smoothstep(.10,.75,(w.z-GROUND_Z)*HC),stay=saturate(Cam.z*.8);v.z+=((m.y*Buoyancy+max(0,Cam.y)*m.y/(m.y+.06)*saturate(m.x*4))*lerp(lerp(.45,.05,stay),1,rise)-m.x*.025-(GRAVITY-1)*2.5*saturate(m.x*3+m.z*.5))*dt;
- if(m.x+m.z>.0001){float2 st=StuffAt(Down(w),TrailPrev).xy;if(st.y>.01)v.z+=(-FallSpeed(st)/HC*smoothstep(.05,.4,(w.z-GROUND_Z)*HC)-v.z)*(1-exp(-dt*1.6*st.y));}   // dust settles by its weight
- if(Cam.y<0)v.z+=(Cam.y*max(0,(w.z-GROUND_Z)-.75)-min(1.5,1-Cam.y*.5)*max(0,v.z)*smoothstep(.7,1.5,w.z-GROUND_Z))*saturate(m.x*8+m.z)*dt;   // Medium: spent smoke stops climbing around roof height and spreads
- if(Cam.y>0)v.z-=max(0,v.z-Rk.w)*(1-exp(-dt*2.6))*smoothstep(.8,2,w.z-GROUND_Z);   // High: a rising cloud mixes with the air around it, widens and slows down instead of shooting up in a spire
- if(HS<1)v.z-=max(0,(w.z-GROUND_Z)*HC-.10)*min(m.x*8,1)*dt*18/HC;   // Low: cool, heavy smoke that sinks back to the road
- float3 q=w-P[1].xyz,o=max(float3(abs(dot(q,P[2].xyz))-CarBody.x,abs(dot(q,P[3].xyz))-P[3].w,abs(q.z)-P[4].w),0);
+ float rise=smoothstep(.10,.75,(w.z-SOL)*HC),stay=saturate(Cam.z*.8);v.z+=((m.y*Buoyancy+max(0,Cam.y)*m.y/(m.y+.06)*saturate(m.x*4))*lerp(lerp(.45,.05,stay),1,rise)-m.x*.025-(GRAVITY-1)*2.5*saturate(m.x*3+m.z*.5))*dt;
+ if(m.x+m.z>.0001){float2 st=StuffAt(Down(w),TrailPrev).xy;if(st.y>.01)v.z+=(-FallSpeed(st)/HC*smoothstep(.05,.4,(w.z-SOL)*HC)-v.z)*(1-exp(-dt*1.6*st.y));}   // dust settles by its weight
+ if(Cam.y<0)v.z+=(Cam.y*max(0,(w.z-SOL)-.75)-min(1.5,1-Cam.y*.5)*max(0,v.z)*smoothstep(.7,1.5,w.z-SOL))*saturate(m.x*8+m.z)*dt;   // Medium: spent smoke stops climbing around roof height and spreads
+ if(Cam.y>0)v.z-=max(0,v.z-Rk.w)*(1-exp(-dt*2.6))*smoothstep(.8,2,w.z-SOL);   // High: a rising cloud mixes with the air around it, widens and slows down instead of shooting up in a spire
+ if(HS<1)v.z-=max(0,(w.z-SOL)*HC-.10)*min(m.x*8,1)*dt*18/HC;   // Low: cool, heavy smoke that sinks back to the road
+ float3 q=w-P[1].xyz,o=max(float3(abs(dot(q,P[2].xyz))-Caisse.x,abs(dot(q,P[3].xyz))-P[3].w,abs(q.z)-P[4].w),0);
  v=lerp(v,WallVel(c),exp(-dot(o,o)/.10)*min(1,dt*.7));
  float3 axle=P[2].xyz,fw=P[3].xyz;float speed=dot(P[4].xyz,fw),dir=Rolling.x;
  for(int k=0;k<4;k++){ // two tire swirls + counter swirls that peel the smoke away
@@ -353,7 +357,7 @@ float4 Noise4(float3 p);
    float3 goal=cross(axle,u)*(-dir*U)-u*(U*.22*smoothstep(.34,.46,a.y))+axle*(side*U*.10*smoothstep(1.2,3.5,a.z))+P[4].xyz*.6;goal.z/=HC;
    v=lerp(v,goal,re*(1-exp(-dt*26*whirl)));}}
   // Rolls of smoke running out over the road, like the front of a wave: outwards on top, back underneath.
-  if(Cam.z>0){float3 g=w-Flat(e.xyz);float ro=RollOut(k),rd=length(g.xy)/ro,zz=max(0,(w.z-GROUND_Z)*HC)/(FLATNESS*ro);
+  if(Cam.z>0){float3 g=w-Flat(e.xyz);float ro=RollOut(k),rd=length(g.xy)/ro,zz=max(0,(w.z-SOL)*HC)/(FLATNESS*ro);
    if(rd<5.5&&zz<1.8){float2 u=g.xy/max(rd*ro,.1);float U=1.6+sp*.42,an=atan2(u.y,u.x),br=sin(an*3+Time*.7+k)*.9,ph=(rd*(1+.12*br)-U*Time*.55)*4.2+br+2.3*sin(Time*1.31+an*2+k)+1.8*sin(Time*2.17-an*3.1+rd*1.7);
     U*=.55+.45*sin(Time*1.77+an*1.6+k*2.1)*sin(Time*.93-an*2.3);
     float en=act*(ro<1?ro*ro:ro)*saturate(m.x*2.5+m.z)*exp(-zz*zz/.40)*(1-smoothstep(3,5.5,rd))*smoothstep(.2,.7,rd)*(1-smoothstep(6,14,abs(speed)));
@@ -369,7 +373,7 @@ float4 Noise4(float3 p);
  ed+=float3(sin(n.y*3.4-t*.6)*cos(n.z*2.3),sin(n.z*3.1+t*.5)*cos(n.x*2.8),sin(n.x*3.2-t*.4)*cos(n.y*2.6))*upper*.35;
  ed.xy*=Wide();
  v+=ed*min(m.x+.25*m.z,1)*dt*lerp(LowerTurbulence,UpperTurbulence,upper);
- v.xy*=1-min(.5,dt*4*Cam.z)*exp(-max(0,(w.z-GROUND_Z)*HC-.05)/.10);          // the road holds the lowest layer back, so the rest rolls over it
+ v.xy*=1-min(.5,dt*4*Cam.z)*exp(-max(0,(w.z-SOL)*HC-.05)/.10);          // the road holds the lowest layer back, so the rest rolls over it
  if(m.x+m.z>.0001)v=MoverVel(w,Wakes(w,TrafficVel(w,v,dt),dt),dt);
  U4[id]=float4(v*min(1,30/max(length(v),.001)),0);
 }
@@ -426,24 +430,30 @@ float Track(float r,int k){float w=Size[k].x,s=max(w,.55);return smoothstep(.26*
  o.xy*=exp(-dt*Trk.y*(1+4*(o.x>0?RainAt(float3(g,o.y/o.x+.3)):Wind.w)));                                          // rain cools it at once
  [loop]for(int k=0;k<4;k++){float a=Laid[k];if(a<=0)continue;float2 s1=P[10+k].xy,s0=PrevValid>.5?PrevWheel[k].xy:s1,d=s1-s0;float l=length(d);if(l>2.5){s0=s1;d=0;l=0;}
   float u=l>1e-4?saturate(dot(g-s0,d)/(l*l)):0,r=length(g-s0-d*u),e=Track(r,k)*a*dt*.5/(l+.5);if(e<=0)continue;
-  float z=GROUND_Z+dot(Gr.xy,g-Gr.zw),x=o.x+(4-o.x)*(1-exp(-4.5*e));o.xy=float2(x,x*z);}
+  float z=SOL+dot(Gr.xy,g-Gr.zw),x=o.x+(4-o.x)*(1-exp(-4.5*e));o.xy=float2(x,x*z);}
  int nt=int(Num.y);[loop]for(int t=0;t<nt;t++){float a=Tires[t*3+2].w;if(a<=0)continue;float3 q=Tires[t*3].xyz;if(any(abs(g-q.xy)>3))continue;float2 s0=Tires[t*3+1].xy,d=q.xy-s0;float l=length(d);if(l>2.5){s0=q.xy;d=0;l=0;}
   float u=l>1e-4?saturate(dot(g-s0,d)/(l*l)):0,r=length(g-s0-d*u),e=Track(r,4+t)*a*dt*.5/(l+.5);if(e<=0)continue;
   float x=o.x+(4-o.x)*(1-exp(-4.5*e));o.xy=float2(x,x*(q.z-.22));}
  U2[id.xy]=o.x<.02?0:o;}
+float SceneZ(float2 uv);float GroundZ(float2 p);bool InCars(float3 p);
+// The rays are silent: what the picture shows. Where the same upright surface is seen at three heights above one spot, up to more than two meters, there stands a wall. Less certain than a ray, so it takes several pictures, and it goes as soon as one sees through it.
+float4 WallSeen(float4 o,float2 g){const float gz=GroundZ(g);if(any(abs(g-P[1].xy)>15))return o;int on=0,through=0;[loop]for(int k=0;k<3;k++){const float3 w=float3(g,gz+(k?k==1?1.3:2.2:.6)),v=w-P[5].xyz;const float zc=dot(v,P[8].xyz);if(zc<.3)return o;
+  const float2 uv=float2(.5+dot(v,P[6].xyz)/zc*P[6].w,.5-dot(v,P[7].xyz)/zc*P[7].w);if(any(uv<.01)||any(uv>.99))return o;const float z=SceneZ(uv);const float3 s=P[5].xyz+v/zc*z;if(InCars(s))return o;if(length(s.xy-w.xy)<.16)on++;else if(z>zc+.6)through++;}
+ if(on==3){o.z=min(.6,o.z+.06);if(o.z>.3)o=float4(1,gz+4,o.z,-1e9);}else if(through){o.z=max(0,o.z-.1);if(o.z<=0)o=0;}return o;}
 [numthreads(8,8,1)]void WallMap(uint3 id:SV_DispatchThreadID){float4 o=U2[id.xy];float2 c=Sm.xy+fmod(fmod(float2(id.xy)-Sm.xy,SMN)+SMN,SMN),pc=c-Sm.zw,g=(c+.5)*SMC;if(WallK.z>.5||any(pc<0)||any(pc>=SMN))o=0;
- if(o.x>0&&all(abs(g-P[1].xy)<8))o.x-=SimDelta/20;                             // something that is gone is forgotten after a while, but only where the rays look
- if(all(abs(g-P[1].xy)<11)){float best=-1e9;float2 n=0;[loop]for(int i=0;i<(int)WallK.x;i++){float4 a=Walls[i*2],b=Walls[i*2+1];float2 r=g-a.xy;if(any(abs(r)>1.8))continue;float d=-dot(r,b.xy),l=dot(r,float2(-b.y,b.x));
-   if(d>-.02&&d<.5&&abs(l)<a.w+.06&&a.z>best){best=a.z;n=b.xy;}}   // half a meter thick, so nothing leaks through the larger cells
-  if(best>-1e8)o=float4(1,best,n);}
+ if(o.x>0&&o.z>.99&&all(abs(g-P[1].xy)<14))o.x-=SimDelta/20;                             // something that is gone is forgotten after a while, but only where the rays look
+ if(WallK.x>0){float best=-1e9,low=1e9;[loop]for(int i=0;i<(int)WallK.x;i++){float4 a=Walls[i*2],b=Walls[i*2+1];float2 r=g-a.xy;if(any(abs(r)>1.8))continue;float d=-dot(r,b.xy),l=dot(r,float2(-b.y,b.x));
+   if(d>-.02&&d<.5&&abs(l)<a.w+.06&&(b.z<low-.1||(b.z<low+.1&&a.z>best))){best=a.z;low=b.z;}}   // half a meter thick, so nothing leaks through the larger cells
+  if(best>-1e8)o=float4(1,best,1,low);}
+ if(o.z<.99){if(WallK.w>.5)o=WallSeen(o,g);else o=0;}
  // Walls of the buildings around, also those too far from the car for its own rays.
  {bool met=false,known=false;const int i0=AirSquare(g),i1=AirNo(g);[loop]for(int h=0;h<2;h++){const int i=h?i1:i0;if(i<0||(h&&i1==i0))continue;   // twice: for the square it is in, and for the one it belongs to because of a wall
   const float2 a=AirO.xy+(float2((i/3)%24,(i/3)/24)+.5)*AirO.z;known=known||Air[i].w>=0;[loop]for(int k=0;k<4;k++){const int j=i-(k==2?3:k==3?72:0);if(j<0||(k==2&&(i/3)%24==0))continue;const float2 q=k&1?Air[j+2].zw:Air[j+2].xy;if(q.x<0)continue;
-   const float2 d=k&1?float2(0,1):float2(1,0),p=a-(k==2?float2(AirO.z,0):k==3?float2(0,AirO.z):0)+d*q.x,f=float2(cos(q.y),sin(q.y)),r=g-p;const float x=dot(r,f);if(abs(x)<.32&&abs(dot(r,d.yx))<AirO.z*(h?1:.5)+.07){const float top=Air[j].z;if(!met||top>o.y)o=float4(1,top,x<0?-f:f);met=true;}}}
-   if(!met&&known&&o.x>0&&any(abs(g-P[1].xy)>8))o.x-=SimDelta/3;}
- U2[id.xy]=o.x<=0?0:o;}
+   const float2 d=k&1?float2(0,1):float2(1,0),p=a-(k==2?float2(AirO.z,0):k==3?float2(0,AirO.z):0)+d*q.x,f=float2(cos(q.y),sin(q.y)),r=g-p;const float x=dot(r,f);if(abs(x)<.32&&abs(dot(r,d.yx))<AirO.z*(h?1:.5)+.07){const float top=Air[j].z;if(!met||top>o.y)o=float4(1,top,1,-1e9);met=true;}}}
+   if(!met&&known&&o.x>0&&o.z>.99&&any(abs(g-P[1].xy)>14))o.x-=SimDelta/3;}
+ U2[id.xy]=o.x<=0&&o.z<=0?0:o;}
 // Smoke per second that hot rubber gives off at p. r: half the width looked at, hh: half the height of the cell.
-float HotSmoke(float3 p,float r,float hh){if(Trk.x<=0||abs(p.z-GROUND_Z)>12)return 0;float2 g=p.xy/SMC;if(any(g<Sm.xy+4)||any(g>Sm.xy+SMN-4))return 0;
+float HotSmoke(float3 p,float r,float hh){if(Trk.x<=0||abs(p.z-SOL)>12)return 0;float2 g=p.xy/SMC;if(any(g<Sm.xy+4)||any(g>Sm.xy+SMN-4))return 0;
  float2 t=0;for(int i=0;i<4;i++)t+=SHot.SampleLevel(W,(g+(float2(i&1,i>>1)*2-1)*r/SMC)/SMN,0).xy*.25;if(t.x<.03)return 0;
  float h=p.z-t.y/t.x,s=0;for(int j=0;j<3;j++){float q=h+(j-1)*hh*.67;s+=q>-.06?exp(-q*q/.022)/3:0;}if(s<.002)return 0;
  float n=SNoise.SampleLevel(W,float3(p.xy/26,Time*.006),0).x;                  // rubber lies in patches and does not burn off evenly
@@ -531,7 +541,7 @@ float4 BlockWide(Texture3D<float4> t,int3 b){float4 a=0;const int n=BLK/4;[loop]
 // ------------------------------------------------------------------ world trail
 // Color of what a tire throws up: that of the ground for dust from loose ground, white for tire smoke from a hard road. Fine dust in the air is paler than the ground. Dust.w: 1 is the true share of dust, 10 a strong stain.
 float3 GroundTint(float p){float du=DustOf(p);int kind=KindOf(p);if(kind<5||du<=0||Dust.w<=0)return 1;float4 g=SAmb.Load(int4(80,0,0,0)),m=SAmb.Load(int4(PlaceOf(p),0,0,0));if(kind!=KindOf(PrevWheel[2].w)||Trk.z<.5||(kind==9&&Trk.w>.5))g.a=0;if(Trk.z<.5)m.a=0;if(abs(m.a-kind-1)>.1)m=Trk.z<.5?0:SAmb.Load(int4(81+kind,0,0,0));if(abs(m.a-kind-1)<.1)g=float4(m.rgb,1);   // the ground under this very tire, else the same kind of ground where it was last seen, else the ground around the own car
- float3 c=lerp(GroundList[kind].rgb,g.rgb,saturate(g.a*1.5));float mx=max(c.r,max(c.g,c.b)),s=Dust.w;
+ float3 c=lerp(Sols[kind].rgb,g.rgb,saturate(g.a*1.5));float mx=max(c.r,max(c.g,c.b)),s=Dust.w;
  // as bright as that ground is, not paler: else dust turns white once the sun gets through it
  return lerp(1,clamp(1.9*mx,.25,.9)*pow(max(c/max(mx,.01),.02),.9*(1+.10*max(0,s-1)))*lerp(1,.80,saturate((s-1)/9)),saturate(du*s)*(1-RubberOf(p)));}
 // Smoke that reaches clear air: it comes from the tires nearby, each by its share.
@@ -558,7 +568,7 @@ float TireSmoke(float3 w,float dt,out float3 mo,out float3 tm,out float4 sm){flo
   {float hz=TZf(id.z+1)-TZf(id.z);float3 mv=0;float ks=min(Dsp.y*dt/(TH*TH)*DustSpread(st.xy),.2)*(hot>0?.3:1);float2 own=float2(v4.x,OldAt(w,TrailPrev)),n=own,side=0;
    {float3 c=abs(v4.yzw)*dt/float3(TH,TH,hz);float g=c.x+c.y+c.z;n*=1-min(g,.95);mv=v4.yzw*n.x;}
    [loop]for(int i=0;i<6;i++){int ax=i>>1,way=i&1?-1:1,z=int(id.z)+(ax==2?way:0);if(z<0||z>=int(TN.z))continue;float3 q=w;if(ax==2)q.z=TrailO.z+TZf(z+.5);else q[ax]+=way*TH;
-    float4 a=TrailSample(q,TrailPrev);if(ax<2&&WallAt(q)){side+=own;continue;}if(ax==2&&(InRoof(q)||InRoof(w)))continue;if(a.x<=0)continue;float2 am=float2(a.x,OldAt(q,TrailPrev));if(ax<2)side+=am;float hq=ax==2?TZf(z+1)-TZf(z):hz;
+    float4 a=TrailSample(q,TrailPrev);if(ax<2&&WallAt(q)){side+=own;continue;}if(ax==2&&RoofBetween(w.xy,w.z,q.z))continue;if(a.x<=0)continue;float2 am=float2(a.x,OldAt(q,TrailPrev));if(ax<2)side+=am;float hq=ax==2?TZf(z+1)-TZf(z):hz;
     float3 c=abs(a.yzw)*dt/float3(TH,TH,hq);float g=c.x+c.y+c.z;if(a[ax+1]*way<0){float2 in_=am*(c[ax]*min(1,.95/max(g,1e-6))*hq/hz);n+=in_;mv+=a.yzw*in_.x;}}
    if(f.x<.002&&n.x>1e-6)f.yzw=mv/n.x;n=max(0,n+(side-4*own)*ks);f.x=n.x;ol=min(n.y,n.x);}
   {float de=Fade(Up(w),st);f.x*=exp(-dt*de);ol*=exp(-dt*(de+1/AGE));}
@@ -571,7 +581,7 @@ float TireSmoke(float3 w,float dt,out float3 mo,out float3 tm,out float4 sm){flo
    cu.xy*=Wide();cu.z*=HS;
    f.yzw+=(cu*DustSpread(st.xy)*(.70*lerp(LowerTurbulence,UpperTurbulence,up)*saturate(f.x*20))+float3(0,0,(.16+.16*saturate(f.x*4))*UpperLift*HS*lerp(1,.55,up)*(1-.92*st.y)-(GRAVITY-1)*.3*HS*saturate(f.x*20)))*dt;
    f.w+=(-FallSpeed(st.xy)-f.w)*(1-exp(-dt*1.6*st.y));                  // dust settles by its weight
-   f.w=max(f.w,-max(0,(Up(w).z-GROUND_Z)*HS-.12)*2);                       // settles on the road instead of sinking into it
+   f.w=max(f.w,-max(0,(Up(w).z-SOL)*HS-.12)*2);                       // settles on the road instead of sinking into it
    f.yz+=(WindAt(Up(w))-f.yz)*(1-exp(-dt*WindPull(Up(w))));
    f.yzw=MoverVel(w,Wakes(w,TrafficVel(w,f.yzw,dt),dt),dt);f.x*=exp(-dt*8*TrafficInside(w));f.yzw*=min(1,(3+length(Wind.xy)*1.8+14*saturate(Cam.w))/max(length(f.yzw),.001));}ol*=f.x/fx0;}
  if(hot>0){float k=hot/(f.x+hot);f.yzw=lerp(f.yzw,float3(WindAt(Up(w))*.3,.16),k);ti=lerp(ti,1,k);st*=1-k;f.x+=hot;ol+=hot*.35;}
@@ -588,24 +598,24 @@ float TireSmoke(float3 w,float dt,out float3 mo,out float3 tm,out float4 sm){flo
  // Walls: no smoke inside, and what blows against them turns aside and slides along.
  if(WallK.y>0&&f.x>0){int in_=0;[loop]for(int i=0;i<4;i++)in_+=WallAt(w+float3(i&1?.15:-.15,i&2?.15:-.15,0));if(in_>2){f.x=0;ol=0;}
   else [loop]for(int j=0;j<8;j++){float a=j*.785398;float4 m=WallMapAt(w.xy+float2(cos(a),sin(a))*.55);if(m.x>0&&w.z<m.y)f.yz-=m.zw*min(0,dot(f.yz,m.zw));}}
- if(AirO.w>0&&f.w>0&&InRoof(float3(w.xy,TrailO.z+TZf(id.z+1.5))))f.w=0;   // spreads out under a ceiling
+ if(AirO.w>0&&f.w>0&&RoofBetween(w.xy,w.z,TrailO.z+TZf(id.z+1.5)))f.w=0;   // spreads out under a ceiling
  {float co=Coin(id);f.x*=co;ol*=co;}
  U4[id]=f.x<.00005?0:f;UA[id]=f.x<.00005?0:float4(min(ol,f.x),ti*f.x);UP[id]=f.x<.00005?0:st*f.x;
 }
 // What fades out of the visible smoke is not gone: it has thinned out into a light haze, which the wind carries off and which slowly settles.
 // How the air carries haze at a place: eddies, wind, and along with the visible smoke.
 float3 HazeWind(float3 w,bool under){float4 f=TrailSample(w,TrailO);float t=Time*.21;float3 q=w*.13,v=float3(sin(q.y*2.1+t)*cos(q.z*3+t*.7),sin(q.z*2.7-t)*cos(q.x*1.8),.35*sin(q.x*1.7+t)*cos(q.y*2.2))*.22;
- v.xy+=WindAt(Up(w));v.z+=under?.015:.03-.05*saturate((w.z-GROUND_Z)/4);return lerp(v,f.yzw,saturate(f.x*6)*.8);}
+ v.xy+=WindAt(Up(w));v.z+=under?.015:.03-.05*saturate((w.z-SOL)/4);return lerp(v,f.yzw,saturate(f.x*6)*.8);}
 [numthreads(8,8,4)]void HazeStep(uint3 id:SV_DispatchThreadID){float3 w=TrailO+float3((float2(id.xy)+.5)*2*TH,TZf(id.z*2+1));float dt=SimDelta;
  if(Hz.x<=0||Reset>.5||any(w<BMin-2)||any(w>BMax+2)){U4[id]=0;return;}
  const float4 f=TrailSample(w,TrailO);const float closed=ClosedAt(w);if(AirO.w>0&&WallAt(w)){U4[id]=0;return;}float4 h;
  if(closed>0){ // Under a roof nothing may get lost at the walls: haze is handed from cell to cell, and what one gives the next one gets.
   h=HazeAt(w,TrailPrev);const float4 own=h;const float hz=TZf(id.z*2+2)-TZf(id.z*2);[loop]for(int i=0;i<6;i++){const int ax=i>>1,way=i&1?-1:1,z=int(id.z)+(ax==2?way:0);if(z<0||z>=int(HN.z))continue;
-    float3 q=w;if(ax==2)q.z=TrailO.z+TZf(z*2+1);else q[ax]+=way*2*TH;const float3 m=(w+q)*.5;if(q.z<GROUND_Z-.6||WallAt(q)||WallAt(m)||(ax==2&&(InRoof(float3(w.xy,m.z+.2))||InRoof(q))))continue;
+    float3 q=w;if(ax==2)q.z=TrailO.z+TZf(z*2+1);else q[ax]+=way*2*TH;const float3 m=(w+q)*.5;if(q.z<SOL-.6||WallAt(q)||WallAt(m)||(ax==2&&RoofBetween(w.xy,w.z,q.z)))continue;
     const float4 o=HazeAt(q,TrailPrev);const float size=ax==2?hz:2*TH,out_=clamp(HazeWind(m,true)[ax]*way*dt/size,-.15,.15),mix=min((ax==2?.10:1.2)*dt/(size*abs(q[ax]-w[ax])),.12);h+=out_>0?-own*out_:-o*out_;h+=(o-own)*mix;}
   h=max(h,0);}
- else{float3 v=HazeWind(w,false);if(AirO.w>0)[loop]for(int a=0;a<3;a++){float3 q=w;q[a]-=(v[a]>0?1:-1)*(a==2?.5*(TZf(id.z*2+2)-TZf(id.z*2)):TH);float3 q2=2*q-w;if(WallAt(q)||WallAt(q2))v[a]=0;} // nothing blows out through a wall or a roof
- float3 from=w-v*dt;from.z=max(from.z,GROUND_Z+.05);if(AirO.w>0&&WallAt(from))from=w;h=HazeAt(from,TrailPrev);
+ else{float3 v=HazeWind(w,false);if(AirO.w>0)[loop]for(int a=0;a<3;a++){float3 q=w;q[a]-=(v[a]>0?1:-1)*(a==2?.5*(TZf(id.z*2+2)-TZf(id.z*2)):TH);float3 q2=2*q-w;if(WallAt(q)||WallAt(q2)||(a==2&&RoofBetween(w.xy,w.z,q2.z)))v[a]=0;} // nothing blows out through a wall or a roof
+ float3 from=w-v*dt;from.z=max(from.z,SOL+.05);if(AirO.w>0&&WallAt(from))from=w;h=HazeAt(from,TrailPrev);
  float k=min(.55*dt,.15);float4 av=0;for(int i=0;i<4;i++){float3 q=from+2*TH*float3(i==0?1:i==1?-1:0,i==2?1:i==3?-1:0,0);av+=AirO.w>0&&(WallAt(q)||WallAt((q+from)*.5))?h:HazeAt(q,TrailPrev);}h+=(av-4*h)*k;}
  h*=exp(-dt*(closed>0?max(SizeMore.z,Hz.y)+.005*(1/max(closed,.01)-1):.35*(1+RainAt(w)*3)));                                             // rain washes it out
  float4 du=StuffAt(w,TrailO);float s=f.x*(1-exp(-dt*Fade(Up(w),du)))*Hz.z*(1-du.x)*closed;   // heavy dust ends on the road, not in the air
@@ -631,7 +641,7 @@ float Hash3(float3 p){p=frac(p*.1031);p+=dot(p,p.yzx+33.33);return frac((p.x+p.y
 [numthreads(8,8,8)]void Noise(uint3 id:SV_DispatchThreadID){float3 c=id;U4[id]=float4(Hash3(c),Hash3(c+float3(17,59,11)),Hash3(c+float3(43,7,31)),Hash3(c+float3(71,19,5)));}
 float4 Noise4(float3 p){float3 c=floor(p),f=p-c;f=f*f*(3-2*f);return SNoise.SampleLevel(W,(c+f+.5)/64,0);}
 // Matter: formed smoke + a little fresh smoke, so it thickens instead of popping in.
-float Lid(float z){return 1-smoothstep(TOP*.5,TOP,(z-GROUND_Z)*HS);}   // fades towards the highest point allowed; z in simulation space
+float Lid(float z){return 1-smoothstep(TOP*.5,TOP,(z-SOL)*HS);}   // fades towards the highest point allowed; z in simulation space
 float BaseDensity(float3 w){
  float3 p=Up(w);float lid=Lid(p.z);if(lid<=0)return 0;float wt=FineWeight(p,VolO),far=wt<.999?TrailSample(w,TrailO).x*lid:0;if(wt<=0)return far;
  float4 m=SMat.SampleLevel(L,(p-VolO)/EXT,0);return lerp(far,min(m.x+m.z*Young,4)*lid,wt);
@@ -644,7 +654,7 @@ float Fresh(float3 w){float3 p=Up(w);float wt=FineWeight(p,VolO);float2 a=0;if(w
  float age=-AGE*log(clamp(a.y/max(a.x,1e-6),1e-6,1));return 1-smoothstep(.15,1,age/max(.1,Ql.y));}
 float3 FlowAt(float3 w){float3 p=Up(w);float wt=FineWeight(p,VolO);float3 v=0;if(wt<.999)v=TrailSample(w,TrailO).yzw;
  if(wt>0)v=lerp(v,SVel.SampleLevel(L,(p-VolO)/EXT,0).xyz*float3(1,1,HS),wt);if(NearO.w>0){float k=NearWeight(p,NearO.xyz)*NearO.w;if(k>0)v=lerp(v,SNearV.SampleLevel(L,(p-NearO.xyz)/NEXT,0).xyz*float3(1,1,HS),k);}return v*min(1,5/max(length(v),.001));}
-float CoreOf(float b){return 1-exp(-b*3.4);}                 // soft thickness: never a wall
+float Coeur(float b){return 1-exp(-b*3.4);}                 // soft thickness: never a wall
 float Fil(float x){return 1-abs(2*x-1);}                     // strands rather than balls
 // One layer of curls at four scales. Coordinates are bent by the scale above.
 float Volutes(float3 w,float foot,float mince){
@@ -665,7 +675,7 @@ float Volutes(float3 w,float foot,float mince){
 static float Plain=0; // below this thickness the billows cannot be told in the picture: their average will do
 float Density(float3 w,float foot,float wide,out float dl){dl=1; // wide: BaseDensity(w)
  float base=max(0,SharpDensity(w,wide)-.0015);if(base<=0)return 0;
- float up=UpperPlume(Up(w)),co=CoreOf(base);float4 ly=Layer(w);
+ float up=UpperPlume(Up(w)),co=Coeur(base);float4 ly=Layer(w);
  // the noise is carried by the air: two layers offset in time, blended into each other
  // Three copies, each fading in and out in turn. Their weights always add up to the same contrast, so nothing pulses.
  const bool plain=co<Plain;const float T=1.5;float ta=Time*MotionSpeed/T,n=0;float3 v=0;if(plain)n=.025;else{v=FlowAt(w);v*=min(1,3/max(length(v),.001));}
@@ -713,7 +723,7 @@ bool InBody(float3 w,float3 c,float3 r_,float3 f_,float3 e){float3 d=w-c;return 
 bool DullAt(int2 px){
  if(Gd.y>.5){float3 m=saturate(SSpc.Load(int3(px,0)).rgb);if(Lum(m)>.09||max(m.r,max(m.g,m.b))-min(m.r,min(m.g,m.b))>.03)return false;}
  if(Gd.w>.5){float g=Gd.w>1.5?SNor.Load(int3(px,0)).w:SRug.Load(int3(px,0)).x;if(g>0&&g<.38)return false;}return true;}
-bool Source(float3 w,int2 px){float h=w.z-GROUND_Z-dot(Gr.xy,w.xy-Gr.zw);
+bool Source(float3 w,int2 px){float h=w.z-SOL-dot(Gr.xy,w.xy-Gr.zw);
  if(h>.12){if(InBody(w,P[1].xyz,P[2].xyz,P[3].xyz,float3(P[2].w,P[3].w,P[4].w)))return false;[loop]for(int i=0;i<(int)TrafficCount;i++)if(InBody(w,Traffic[i*4].xyz,Traffic[i*4+1].xyz,Traffic[i*4+2].xyz,float3(Traffic[i*4].w,Traffic[i*4+1].w,Traffic[i*4+2].w)))return false;}
  return DullAt(px);}
 float3 DepthNormal(float2 uv,float z){float2 t=1/FullSize;float3 o=WorldAt(uv,z);float a=SceneZ(uv+float2(t.x,0)),b=SceneZ(uv-float2(t.x,0)),c=SceneZ(uv+float2(0,t.y)),d=SceneZ(uv-float2(0,t.y));
@@ -732,7 +742,7 @@ float Scatter(float tau,float c,float body){float a=1,b=1,k=1,r=0,m=lerp(.50,.80
 float3 ToEye(float3 w){float3 d=P[5].xyz-w;return d/max(length(d),1e-3);}   // safe when the camera is inside the smoke
 // ---- lights of the world: where the light falls on the road tells which smoke is lit.
 // SAmb 12, 13: road in the sun, road in shade. 14: the sun. 80: color of the ground. The smoke has no lights of its own.
-float GroundZ(float2 p){return GROUND_Z+dot(Gr.xy,p-Gr.zw);}
+float GroundZ(float2 p){return SOL+dot(Gr.xy,p-Gr.zw);}
 // Does something on screen stand between p and the light? Follows the line towards the light through the depth image.
 // Things on screen are taken to be half a meter thick: a post in front of the light does not block what passes meters behind it.
 float Lit1(float3 p,float3 d,float far,float jit){float z0=dot(p-P[5].xyz,P[8].xyz);[loop]for(int i=0;i<14;i++){float s=(i+jit)/14.;float t=far*s*sqrt(s);float3 v=p+d*t-P[5].xyz;float z=dot(v,P[8].xyz);if(z<.15)return 1;
@@ -755,7 +765,7 @@ float RoadLit(float2 g,out float sure){float2 c=floor(g/.125);sure=0;if(any(c<Sm
 // Every try is a group of its own and its samples are shared out among 64 threads. Up to 3.9 each try was one single thread: the whole card waited 3 to 5 ms for a handful of them, in every fourth picture.
 groupshared float4 FA[64],FB[64],FC[64],FD[64],FE[64];
 void FitSum(uint t,inout float4 a,inout float4 b,inout float4 c,inout float4 d,inout float4 e){FA[t]=a;FB[t]=b;FC[t]=c;FD[t]=d;FE[t]=e;GroupMemoryBarrierWithGroupSync();if(t==0){a=b=c=d=e=0;[loop]for(int i=0;i<64;i++){a+=FA[i];b+=FB[i];c+=FC[i];d+=FD[i];e+=FE[i];}}}
-void Bearing(int i,uint t0){uint3 at=uint3(176+i,0,0);bool off=NIGHT>.6||SunSure()<.2;float2 a=normalize(SAmb.Load(int4(6,0,0,0)).xy+1e-5);float an=(i-7.5)*.045,cs=cos(an),sn=sin(an);float2 d=float2(a.x*cs-a.y*sn,a.x*sn+a.y*cs),e=float2(-a.y,a.x);
+void Bearing(int i,uint t0){uint3 at=uint3(176+i,0,0);bool off=Sw.w<.5||NIGHT>.6||SunSure()<.2;float2 a=normalize(SAmb.Load(int4(6,0,0,0)).xy+1e-5);float an=(i-7.5)*.045,cs=cos(an),sn=sin(an);float2 d=float2(a.x*cs-a.y*sn,a.x*sn+a.y*cs),e=float2(-a.y,a.x);
  float n=0,x=0;if(!off)[loop]for(int k=t0;k<1400;k+=64){float r=2+26*sqrt((k+Hash3(float3(k,Image,1)))/1400),t=k*2.39996+Image;float2 p=P[1].xy+float2(cos(t),sin(t))*r;float s0,s1,s2;float l0=RoadLit(p,s0);if(s0<.5)continue;float l1=RoadLit(p+e*.30,s1),l2=RoadLit(p-e*.30,s2);if(s1*s2<.5||abs(l1-l2)<.35)continue;
   float u=0;[loop]for(int q=0;q<4;q++){float v;float l=RoadLit(p+d*(q<2?1.:2.)*(q&1?1:-1),v);if(v>.5){x+=abs(l-l0);n++;}}}
  float4 s0_=float4(n,x,0,0),z1=0,z2=0,z3=0,z4=0;FitSum(t0,s0_,z1,z2,z3,z4);if(t0>0)return;n=s0_.x;x=s0_.y;if(off){U4[at]=0;return;}
@@ -792,7 +802,7 @@ float4 Lights(float3 p){float3 q=Up(p);float k=FineWeight(q,VolO);return k>0?ler
   float sz=SceneZ(uv);if(sz>400)continue;float3 at=WorldAt(uv,sz),d=at-w;float dh=max(0,abs(d.z)-1);bool below=abs(at.z-GroundZ(at.xy))<.5&&d.z<0;float r2=dot(d.xy,d.xy)+(below?dh*dh*.25:d.z*d.z),wt=exp(-r2/lerp(3.2,1.8,nk));if(wt<.003)continue;
   float4 sl=SLit.Load(int3(uv*LowSize,0));if(sl.a<=0||abs(sl.a-sz)>.1*sz)continue;float3 e=sl.rgb;   // already evened out over a patch of road, no grain
   float l=Lum(e);e*=min(1,cap/max(l,1e-6));float3 sn=DepthNormal(uv,sz);
-  if(BeamN()>0){float3 q=0;[loop]for(int b=0;b<BeamN();b++)q+=BeamSurf(b,at,sn);e=max(e*.12,e-q*.88);}
+  if(BeamN()>0){float3 q=0;[loop]for(int b=0;b<BeamN();b++)if(Drawn(b))q+=BeamSurf(b,at,sn);e=max(e*.12,e-q*.88);}
   wt*=lerp(.12,1,saturate(sn.z));   // the ground tells best: of upright surfaces the camera only sees one side
   sum+=e*(wt*pow(max(Lum(e),1e-9),-ex));sw+=wt;}
  sum/=max(sw,1e-5);sum*=pow(max(Lum(sum),1e-9),ex/(1-ex));
@@ -809,12 +819,12 @@ float Thick(){return GAME?pow(min(HS,1),-.6):1;}      // the same smoke in a low
 // .44: most light that hits a smoke particle goes on nearly straight, so a shadow is lighter than the smoke is opaque.
 float LSig(){return 4.2*Thick()*SmokeOpacity*.44*ShadowStrength;}
 float Through(float tau){return lerp(exp(-tau),1/(1+.3*tau),.35);}   // light that comes out behind the smoke: the straight part, and the part that arrives by detours
-float Conc(float c){c=CoreOf(max(0,c-.0015));return c*(.6+.4*c);}
+float Conc(float c){c=Coeur(max(0,c-.0015));return c*(.6+.4*c);}
 static const float HK=.20;
 // Reaches zero before the blocks that are skipped and before the edge of the space that is computed, so it never ends in a straight cut.
 float HazeConc(float3 w){float2 e=min(w.xy-BMin.xy,BMax.xy-w.xy);float a=max(0,HazeAt(w,TrailO).a*Hz.x-.0012);return min(a*a/(a+.002)*HK*smoothstep(0,3,min(min(e.x,e.y),(BMax.z-w.z)*1.5)),1);}
 float4 BeamState(int b);float2 GlowSize(int b);float3 GlowIn(int b,float3 p);
-float LampNear(float3 p){float d=99;[loop]for(int b=0;b<(int)Rk.z;b++){if(BeamP[b].w>3.5){if(BeamState(b).w>0){float3 q=GlowIn(b,p);d=min(d,length(float3(max(0,abs(q.xy)-GlowSize(b)),q.z*.5))+.5);}}else if(BeamP[b].w>.5)d=min(d,length(p-BeamP[b].xyz));}return d;}   // distance to the nearest lamp: light changes fast there
+float LampNear(float3 p){float d=99;[loop]for(int b=0;b<(int)Rk.z;b++){if(BeamP[b].w>3.5){if(BeamState(b).w>0){float3 q=GlowIn(b,p);d=min(d,length(float3(max(0,abs(q.xy)-GlowSize(b)),q.z*.5))+.5);}}else if(BeamP[b].w>.5&&Rk.y>5e-4)d=min(d,length(p-BeamP[b].xyz));}return d;}   // distance to the nearest lamp: light changes fast there
 // Follows the line through the 50 cm grid and jumps over empty blocks.
 float TauFar(float3 p,float3 d,float t,float far,float jit){float s=0;far=min(far,Fx.y);float3 r=float3(abs(d.x)<1e-4?1e-4:d.x,abs(d.y)<1e-4?1e-4:d.y,abs(d.z)<1e-4?1e-4:d.z);
  [loop]for(int i=0;i<40&&t<far&&s<9;i++){float3 q=p+r*t;if(any(q<BMin)||any(q>BMax))break;int3 b=BlockOf(q);float o=F1(SOcc,b);
@@ -825,6 +835,7 @@ float TauNear(float3 p,float3 d){float s=0,t=0;[loop]for(int i=0;i<6;i++){float 
 // Sky that still reaches a place under a car or inside its wheel arch. Up to 4.1.1 the smoke there got as much as the smoke beside the car, and shone behind the dark sill with a hard, straight edge.
 float UnderOne(float3 p,float3 at,float3 r_,float3 f_,float3 e){float3 d=p-at;if(d.z>0||dot(d.xy,d.xy)>dot(e.xy,e.xy)+1)return 1;float in_=min(e.x-abs(dot(d,r_)),e.y-abs(dot(d,f_)));if(in_<-1)return 1;
  float g=max(0,at.z-e.z*.55-p.z)+.15;return lerp(saturate(.1+.8*(1-in_/sqrt(in_*in_+g*g))),1,smoothstep(-.35*e.z,0,d.z));}
+bool InCars(float3 p){const float3 a=float3(P[2].w,P[3].w,P[4].w)+.35;float3 q=p-P[1].xyz;if(abs(dot(q,P[2].xyz))<a.x&&abs(dot(q,P[3].xyz))<a.y)return true;[loop]for(int i=0;i<(int)TrafficCount;i++){q=p-Traffic[i*4].xyz;if(abs(dot(q,Traffic[i*4+1].xyz))<Traffic[i*4+1].w+.35&&abs(dot(q,Traffic[i*4+2].xyz))<Traffic[i*4+2].w+.35)return true;}return false;}
 float UnderCar(float3 p){float k=UnderOne(p,P[1].xyz,P[2].xyz,P[3].xyz,float3(P[2].w,P[3].w,P[4].w));[loop]for(int i=0;i<(int)TrafficCount;i++)k=min(k,UnderOne(p,Traffic[i*4].xyz,Traffic[i*4+1].xyz,Traffic[i*4+2].xyz,float3(Traffic[i*4].w,Traffic[i*4+1].w,Traffic[i*4+2].w)));return k;}
 // Smoke crossed towards the sun (x) and straight up (y). z: share of the sky that a car takes away.
 [numthreads(8,8,8)]void Light(uint3 id:SV_DispatchThreadID){float3 q=VolO+(float3(id)+.5)*H*2;if(F1(SOccF,int3(id)/4)<.5){U4[id]=0;return;}
@@ -841,7 +852,7 @@ float LightAt(float3 w){return exp(-TauAt(w).x);}
 // Light bounces a lot in pale smoke: three softer and softer scatterings.
 float3 Eclaire(float3 p,float dl,float3 sun){float t=max(LightAt(p),1e-4);if(GAME)t=lerp(t,1,NIGHT*.55);        // at night light comes from all around
  float d=t*.36+pow(t,.38)*.25+pow(t,.13)*.12;
- float ciel=lerp(.72,1,saturate((Up(p).z-GROUND_Z)/2.2));return float3(1,.985,.96)*(d*dl*sun)+float3(.235,.245,.26)*ciel*lerp(1,dl,.5);}
+ float ciel=lerp(.72,1,saturate((Up(p).z-SOL)/2.2));return float3(1,.985,.96)*(d*dl*sun)+float3(.235,.245,.26)*ciel*lerp(1,dl,.5);}
 // ---- the sun map: for every spot of road, is it in the sun, and if not, how high up does the thing stand that shades it?
 // Whatever darkens the road also darkens the air on the way down to it. So every shadow on the road stands in the smoke as a dark shaft, also when the post that throws it is behind the camera.
 
@@ -854,7 +865,7 @@ float HitHighest(float3 p,float3 d,float far){float top=-1,z0=dot(p-P[5].xyz,P[8
 // Without this, any dark spot on the road would send a shaft of shade up through all of the smoke. -1: too long to tell, a tall thing.
 float ShadeRun(float2 id,float2 cr,float2 az){[loop]for(int i=0;i<14;i++){float s=2+i*1.6+i*i*.32,wd=max(2,s*.06);bool sun=true;[loop]for(int k=-1;k<2;k++){float2 q=round(az*s+float2(-az.y,az.x)*(wd*k));if(any(cr+q<0)||any(cr+q>=SMN))return -1;float4 m=U2[int2(fmod(id+q+SMN,SMN))];sun=sun&&m.y>.45&&m.x>.6;}if(sun)return s*SMC;}return -1;}
 bool Split(out float l0,out float l1){float4 a=SAmb.Load(int4(13,0,0,0)),b=SAmb.Load(int4(12,0,0,0));l0=Lum(a.rgb);l1=Lum(b.rgb);return NIGHT<.6&&b.w>.5&&l1>l0*1.5;}
-[numthreads(8,8,1)]void SunMap(uint3 id:SV_DispatchThreadID){float4 o=U2[id.xy];float2 c=Sm.xy+fmod(fmod(float2(id.xy)-Sm.xy,SMN)+SMN,SMN),pc=c-Sm.zw;if(Reset>.5||any(pc<0)||any(pc>=SMN))o=0;   // x: in the sun 0-1, y: how sure (up to .45: worked out from the road around it), z: 1/height of a low thing that shades it, 0 = none, w: the same as x for the air above that low thing
+[numthreads(8,8,1)]void SunMap(uint3 id:SV_DispatchThreadID){float4 o=U2[id.xy];float2 c=Sm.xy+fmod(fmod(float2(id.xy)-Sm.xy,SMN)+SMN,SMN),pc=c-Sm.zw;if(Reset>.5||Sw.x>.5||any(pc<0)||any(pc>=SMN))o=0;   // x: in the sun 0-1, y: how sure (up to .45: worked out from the road around it), z: 1/height of a low thing that shades it, 0 = none, w: the same as x for the air above that low thing
  float l0,l1;float2 g=(c+.5)*SMC;float3 w=float3(g,GroundZ(g)),v=w-P[5].xyz;float z=dot(v,P[8].xyz);
  if(!Split(l0,l1)||SunSure()<=0){o.y=max(0,o.y-.02);U2[id.xy]=o;return;}
  float2 uv=z>.4?float2(.5+dot(v,P[6].xyz)/z*P[6].w,.5-dot(v,P[7].xyz)/z*P[7].w):-1;float sz=1e9;float4 sl=0;bool see=z>.4&&z<85&&all(w.xy>BMin.xy-30)&&all(w.xy<BMax.xy+30)&&all(uv>0)&&all(uv<1);
@@ -879,13 +890,17 @@ bool Split(out float l0,out float l1){float4 a=SAmb.Load(int4(13,0,0,0)),b=SAmb.
  float k=o.y<=.45?1:o.z>.02&&q<=0?.5:.10;   // the car has moved on: this is the true state of the road, learned before it leaves the picture
  o=float4(lerp(o.x,lit,k),o.y<=.45?.5:min(1,o.y+.1),lerp(o.z,q,k),lerp(o.w,high,k));U2[id.xy]=o;}
 // Sun that reaches p, 0-1. guess: for places whose shadow nobody can see.
-float SunHere(float3 p,float guess){float3 d=SunDir();float t=max(0,p.z-GroundZ(p.xy))/max(d.z-dot(Gr.xy,d.xy),.05);float2 g=(p-d*t).xy/SMC;float v=guess;
+float SunHere(float3 p,float guess){if(Sw.w<.5)return Fx.z>0?min(guess,1-(1-Lights(p).x)*Fx.z):guess;float3 d=SunDir();float t=max(0,p.z-GroundZ(p.xy))/max(d.z-dot(Gr.xy,d.xy),.05);float2 g=(p-d*t).xy/SMC;float v=guess;
  if(all(g>Sm.xy+1)&&all(g<Sm.xy+SMN-1)&&t<90){float h=t*d.z+.2,bl=max(1.2,t*.05),r=0,n=0;   // the edge of a shadow gets softer with the distance
   [loop]for(int i=0;i<9;i++){float2 o=i<1?0:float2(cos(i*2.4),sin(i*2.4))*bl*sqrt(i/8.);float4 m=SSun.Load(int3(int2(floor(g+o))&1023,0));float k=smoothstep(0,.4,m.y)+1e-3;r+=lerp(guess,lerp(m.w,min(m.x,m.w),m.z>.02?smoothstep(1.0,.65,m.z*h):0),smoothstep(0,.4,m.y))*k;n+=k;}
   v=r/n;}
  // The shade of houses, trees and cars, learned from the ground and kept in place, always counts. What is followed through the picture (Fx.z, Light Shafts) knows only
  // what the camera sees and changes when it turns.
  return Fx.z>0?min(v,1-(1-Lights(p).x)*Fx.z):v;}
+// World Shade off: how much of the sun reaches this part of the air, without any edge. Taken from how bright the ground near it is, over some 6 m, and kept while the camera looks elsewhere.
+// Under a roof or in the shade of a house that ground is dark, so the smoke there gets no sun. Only where nothing was ever seen the average of all road in view counts.
+float SunWide(float3 p,float l0,float l1){float r=0,n=0,near_=0;[loop]for(int i=0;i<5;i++){float3 w=p+(i<1?0:3*float3(i==1?1:i==2?-1:0,i==3?1:i==4?-1:0,0)),c=(w-IrrO.xyz)/IH;c.z=clamp(c.z,.5,IN.z-.5);if(any(c<=0)||any(c>=IN))continue;float4 e=SIrr.SampleLevel(L,c/IN,0);float k=smoothstep(.01,.12,e.a)*(i<1?1.5:1);r+=smoothstep(.2,.7,(Lum(e.rgb)-l0)/(l1-l0))*k;n+=k;}
+ return lerp(smoothstep(.15,.6,SAmb.Load(int4(15,0,0,0)).x)*.9,r/max(n,1e-4),smoothstep(.1,1,n));}
 // The sun alone, in its own color, on a surface that faces it: road in the sun minus road in the shade.
 float SunLight(out float3 e,out float3 shade){float3 s1=SAmb.Load(int4(12,0,0,0)).rgb;shade=SAmb.Load(int4(13,0,0,0)).rgb;float3 dz=max(0,s1-shade);float l1=Lum(s1);e=dz/max(SunDir().z,SunLeast());e*=min(1,5*l1/max(Lum(e),1e-6));// Shade is lit by the sky, so what the sun adds is always warmer than the shade. Damp spots that mirror the sky are bright too, but bluer: they are not in the sun.
  float warm=smoothstep(1.04,1.22,dz.r*max(shade.b,1e-9)/max(dz.b*shade.r,1e-12));return NIGHT<.6&&l1>Lum(shade)*1.3?smoothstep(.5,.85,SunSure())*warm*(1-NIGHT):0;}
@@ -904,6 +919,7 @@ float Cone(int b,float3 u,float3 d,int wide){if(BeamP[b].w>2.5)return 1;float a=
  float q=(x*x+y*y)/(wide?.110:.030);return .8*exp(-q*q)+.2*exp(-q*.35);}
 float GlowRoad(int b,float3 p,float3 n);
 float BeamAt(int b,float3 p,float3 n,float3 d,int wide){if(BeamP[b].w>3.5)return GlowRoad(b,p,n);float r=0;float3 side=BeamD[b*4+3].xyz;bool two=dot(side,side)>.01;[loop]for(int k=0;k<(two?2:1);k++){float3 v=p-BeamP[b].xyz-side*(two?(k?1:-1):0);float r2=dot(v,v),l=sqrt(max(r2,1e-6));if(l>60)continue;v/=l;r+=Cone(b,v,d,wide)/(r2+.15)*(dot(n,n)>.1?max(0,-dot(n,v)):1);}return r;}
+bool Drawn(int b){return BeamP[b].w>3.5||Rk.y>5e-4;}   // beams switched off: they are only measured, so that Underglow does not take their light for its own
 float4 BeamState(int b){float4 s=SAmb.Load(int4(96+b,0,0,0));if(BeamP[b].w<3.5)s.w*=BeamD[b*4+1].w;return s;}
 int BeamPick(int b){return (int)(SAmb.Load(int4(104+b,0,0,0)).x+.5);}
 float3 BeamSurf(int b,float3 p,float3 n){float4 st=BeamState(b);if(st.w<=0)return 0;int i=BeamPick(b);return st.rgb*st.w*BeamAt(b,p,n,BeamDir(b,i),i/3);}
@@ -980,7 +996,7 @@ float2 Oct(float3 v){v/=abs(v.x)+abs(v.y)+abs(v.z);float2 q=v.xy;if(v.z<0)q=(1-a
 float3 UnOct(float2 q){float3 v=float3(q,1-abs(q.x)-abs(q.y));if(v.z<0)v.xy=(1-abs(v.yx))*float2(v.x<0?-1:1,v.y<0?-1:1);return normalize(v);}
 float2 BeamExt(int b){return BeamP[b].w>1.5?float2(1.3,.55):.85;}
 float BeamR(float k){return 40*pow(k/48,1.8);}
-[numthreads(8,8,1)]void BeamVol(uint3 id:SV_DispatchThreadID){int b=id.x/64;float4 st=b<BeamN()?BeamState(b):0;if(st.w<=0){U4[uint3(id.xy,0)]=0;return;}
+[numthreads(8,8,1)]void BeamVol(uint3 id:SV_DispatchThreadID){int b=id.x/64;float4 st=b<BeamN()&&Drawn(b)?BeamState(b):0;if(st.w<=0){U4[uint3(id.xy,0)]=0;return;}
  if(Glow(b)){float2 g=GlowTo(float2(id.x%64,id.y)/63*2-1,GlowSize(b));float jt=Hash3(float3(id.xy,Image));
   // The table rides along with the car and changes slowly, so a third of it at a time is enough.
   [loop]for(int k=(int)fmod(Image,3);k<48;k+=3){uint3 at=uint3(id.xy,k);float4 v=float4(GlowAir(b,float3(g,GLOW_UP*pow((k+.5)/48,1.6)),jt).yzx,1);U4[at]=lerp(U4[at],v,st.w<.2?1:.5);}return;}
@@ -992,7 +1008,7 @@ float BeamR(float k){return 40*pow(k/48,1.8);}
    float q=z-SceneZ(uv);if(q>.05+z*.006&&q<.5+abs(z-za)*1.2){vis=0;break;}}}float4 was=U4[uint3(id.xy,k)];U4[uint3(id.xy,k)]=float4(fresh?min(s,20):lerp(was.x,min(s,20),.35),fresh?vis:known?lerp(was.y,vis,.25):lerp(was.y,1,.004),0,1);t=t1;}}
 float2 BeamTau(int b,float3 p,float3 d){if(Glow(b))return GlowAt(b,p).xy;float3 v=p-BeamP[b].xyz,r=normalize(cross(d,float3(0,0,1))),h=cross(r,d);bool omni=BeamP[b].w>2.5;float a=dot(v,d);if(a<=.01&&!omni)return float2(0,0);float2 q=omni?Oct(v):float2(dot(v,r),dot(v,h))/a/BeamExt(b);if(!omni&&any(abs(q)>=1))return float2(0,1);
  float2 t=clamp((q*.5+.5)*63+.5,.5,63.5);float k=48*pow(saturate(length(v)/40),1/1.8);return SBeam.SampleLevel(L,float3((b*64+t.x)/512,t.y/64,(k-.5)/48),0).xy;}
-float3 Beams(float3 p,float3 eye,float body){float3 r=0;[loop]for(int b=0;b<BeamN();b++){float4 st=BeamState(b);if(st.w<=0)continue;
+float3 Beams(float3 p,float3 eye,float body){float3 r=0;[loop]for(int b=0;b<BeamN();b++){float4 st=BeamState(b);if(st.w<=0||!Drawn(b))continue;
   if(Glow(b)){float4 g=GlowAt(b,p);if(g.z<1e-4)continue;float3 q=GlowIn(b,p);float2 c=clamp(q.xy,-GlowSize(b),GlowSize(b)),o=q.xy-c;float3 v=normalize(BeamD[b*4+1].xyz*o.x+BeamD[b*4].xyz*o.y+float3(0,0,max(.05,q.z)));r+=st.rgb*(st.w*g.z*Scatter(g.x,dot(v,eye),body)*BeamD[b*4+3].x);continue;}
   int i=BeamPick(b);float3 d=BeamDir(b,i);float e=BeamAt(b,p,0,d,i/3);if(e<1e-5)continue;
   float2 t=BeamTau(b,p,d);float3 v=normalize(p-BeamP[b].xyz);r+=st.rgb*(st.w*e*t.y*Scatter(t.x,dot(v,eye),body)*Rk.y);}return r;}
@@ -1001,7 +1017,7 @@ float3 Beams(float3 p,float3 eye,float body){float3 r=0;[loop]for(int b=0;b<Beam
 float3 Shine(float3 p,float dl,float3 amb,float body,float more){
  if(!GAME)return Eclaire(p,dl,1)*amb;
  float3 wl=WorldLight(p),eye=ToEye(p),es,s0,r=0,sky=wl;float3 tau=TauAt(p);tau.x+=more;tau.y+=more*.6;float ks=SunLight(es,s0),lit=0,crest=lerp(1,dl*1.4,.5);
- if(ks>.01){float l0=Lum(s0),l1=max(Lum(SAmb.Load(int4(12,0,0,0)).rgb),l0*1.05+1e-6),open=saturate(max(smoothstep(.2,.7,(Lum(wl)-l0)/(l1-l0)),smoothstep(.15,.6,SAmb.Load(int4(15,0,0,0)).x)*.9));
+ if(ks>.01){float l0=Lum(s0),l1=max(Lum(SAmb.Load(int4(12,0,0,0)).rgb),l0*1.05+1e-6),open=Sw.w<.5?SunWide(p,l0,l1):saturate(max(smoothstep(.2,.7,(Lum(wl)-l0)/(l1-l0)),smoothstep(.15,.6,SAmb.Load(int4(15,0,0,0)).x)*.9));
   lit=ks*SunHere(p,open);r+=es*(lit*Scatter(tau.x,dot(-SunDir(),eye),body))*crest;
   sky=lerp(wl,s0*min(1.15,Lum(wl)/max(l0,1e-6)),ks);/* the color of the shade, not that of the sun */}
  // The sky and everything around: from above through the smoke, a little from the sides, a little back up from the road.
@@ -1016,7 +1032,7 @@ float3 Shine(float3 p,float dl,float3 amb,float body,float more){
  float2 uv=LowUV(id.xy);float3 w=WorldAt(uv,l.a),n=DepthNormal(uv,l.a);if(abs(w.z-GroundZ(w.xy))<.15&&n.z>.8)n=normalize(float3(-Gr.xy,1));   // on the road: the measured slope, the depth alone is too coarse for a low sun
  float3 p=w+n*.12,e=max(l.rgb,1e-7),es,s0,f=1,rest=1;float j=Jit(id.xy),ks=SunLight(es,s0);
  if(ks>.01){float3 d=SunDir();{float3 q=saturate((e-s0)/e)*(ks*smoothstep(0,.05,dot(n,d)));rest-=q;f-=q*(1-Through(TauFar(p,d,.05,90,j)));}}
- [loop]for(int b=0;b<BeamN();b++){float4 st=BeamState(b);if(st.w<=0)continue;float3 q=BeamSurf(b,w,n);const float part=Lum(q)/max(Lum(e),1e-9);if(part<.01)continue;q*=smoothstep(.01,.04,part);
+ [loop]for(int b=0;b<BeamN();b++){float4 st=BeamState(b);if(st.w<=0||!Drawn(b))continue;float3 q=BeamSurf(b,w,n);const float part=Lum(q)/max(Lum(e),1e-9);if(part<.01)continue;q*=smoothstep(.01,.04,part);
   if(Glow(b)){const float3 g=GlowIn(b,p);const float2 o=max(0,abs(g.xy)-GlowSize(b));q*=GlowFade(dot(o,o)+g.z*g.z);if(Lum(q)<=0)continue;}   // falls off with the real distance like the glow itself. Up to 4.0 the shadow on the road stopped where its table ends, 4.4 m from the car: a box
   float2 t=BeamTau(b,p,BeamDir(b,BeamPick(b)));q=saturate(q/e);rest-=q;f-=q*(1-Through(t.x))*t.y;}
  // Whatever is left comes from the sky and from all around. Smoke overhead covers less than half of that.
@@ -1114,7 +1130,7 @@ float4 Total(int k){float4 v=0;[loop]for(int i=0;i<NT;i++)v+=GA[k*NT+i];return v
   [loop]for(int i=0;i<6;i++){float3 d=float3(a.xy-fw*(.4+.3*(i>>1))+float2(fw.y,-fw.x)*((i&1)?.06:-.06),a.z-.22)-P[5].xyz;float z=dot(d,P[8].xyz);if(z<.3||z>90)continue;float2 uv=float2(.5+dot(d,P[6].xyz)/z*P[6].w,.5-dot(d,P[7].xyz)/z*P[7].w);
    if(any(uv<=0)||any(uv>=1)||abs(SceneZ(uv)-z)>.06+.02*z)continue;float3 al=saturate(SAlb.Load(int3(uv*FullSize,0)).rgb);if(!LooksLike(al,KindOf(b.w)))continue;su+=al;n++;}
   if(n>0){int q=PlaceOf(b.w),kd=KindOf(b.w);su/=n;
-   if(kd==9&&Trk.w>.5){float4 di=U4[uint3(86,0,0)];su=lerp(abs(di.a-6)<.1?di.rgb:GroundList[9].rgb,su,smoothstep(1.0,1.2,su.r/max(su.g,.001)));}   // the track in the grass once the game has painted it brown; until then the soil seen nearby, else a usual one
+   if(kd==9&&Trk.w>.5){float4 di=U4[uint3(86,0,0)];su=lerp(abs(di.a-6)<.1?di.rgb:Sols[9].rgb,su,smoothstep(1.0,1.2,su.r/max(su.g,.001)));}   // the track in the grass once the game has painted it brown; until then the soil seen nearby, else a usual one
 float4 old=U4[uint3(q,0,0)],ne=float4(abs(old.a-kd-1)<.1?lerp(old.rgb,su,min(1,AmbK*2)):su,kd+1);U4[uint3(q,0,0)]=ne;U4[uint3(81+kd,0,0)]=ne;}}}
  GP[3]=float4(Lum(U4[uint3(13,0,0)].rgb),max(Lum(U4[uint3(12,0,0)].rgb),1e-9),0,0);}
  ALL;
@@ -1162,7 +1178,7 @@ float3 CarCell(float3 id){return ((id+.5)/CD*2-1)*CarE();}
  U4[id]=in_?-d:d;}
 #endif
 // Smoke Color Temperature: cooler or warmer than the light that falls on it, just as bright. Smoke itself is neutral, so all other color comes from the game's light. dust: 0-1, keeps its color.
-float3 Warmth(float3 c,float dust){if(CarBody.w==0)return c;float3 t=c*exp(CarBody.w*(1-dust)*float3(.20,0,-.40));return t*(Lum(c)/max(Lum(t),1e-9));}
+float3 Warmth(float3 c,float dust){if(Caisse.w==0)return c;float3 t=c*exp(Caisse.w*(1-dust)*float3(.20,0,-.40));return t*(Lum(c)/max(Lum(t),1e-9));}
 float4 MarchRay(float3 cam,float3 ray,float surf,float jit,float away,bool cheap){
  float3 sr=float3(abs(ray.x)<1e-5?1e-5:ray.x,abs(ray.y)<1e-5?1e-5:ray.y,abs(ray.z)<1e-5?1e-5:ray.z);
  float3 a=(BMin-cam)/sr,b=(BMax-cam)/sr,mn=min(a,b),mx=max(a,b);
@@ -1230,9 +1246,18 @@ float4 Upsample(float2 uv,out float4 rf,out float3 ca){rf=0;ca=0; // 9 points, s
  for(k=0;k<9;k++){int2 q=b+int2(k%3-1,k/3-1);float2 e=float2(q)-g;float w=exp(-dot(e,e)*1.25)*exp(-min(40,(dz[k]-nr)/max(ref*.015,.05)));int3 qq=int3(clamp(q,0,mxp),0);v+=SLow.Load(qq)*w;t+=w;if(GAME)rf+=SRefl.Load(qq)*w;ca+=GAME?SCast.Load(qq).rgb*w:w;}
  t=max(t,1e-6);rf/=t;ca/=t;return v/t;
 }
+// Debug view: the ceilings that were found, as see-through sheets with lines every 3 m. Each square of the map the look passes over is tried.
+float3 Ceilings(float3 s,float2 uv){const float3 o=P[5].xyz,rd=RayDir(uv);const float z=SceneZ(uv);const float lum=max(Lum(GAME?Glob():SAmb.Load(int4(0,0,0,0)).rgb*AmbGain),1e-6);
+ // Walls on their own surface, with or without a ceiling: orange known from the game, yellow seen in the picture only.
+ if(WallK.y>0){[loop]for(int i=0;i<2;i++){const float3 w=o+rd*z+normalize(rd)*(i?.3:.1);const float4 m=WallMapAt(w.xy);if(m.x>0&&w.z<m.y&&w.z>max(m.w,GroundZ(w.xy)+.12)){s=lerp(s,(m.z>.99?float3(1.6,.6,0):float3(1.5,1.4,0))*lum,.5);break;}}}
+ if(AirO.w<=0)return s;
+ const float2 inv=1/(rd.xy+float2(1.3e-7,1.7e-7)),a=(AirO.xy-o.xy)*inv,b=(AirO.xy+24*AirO.z-o.xy)*inv;float t=max(0,max(min(a.x,b.x),min(a.y,b.y)));const float e=min(z*1.02+.05,min(max(a.x,b.x),max(a.y,b.y)));
+ [loop]for(int k=0;k<52;k++){if(t>=e)break;const float2 c=floor((o.xy+rd.xy*(t+1e-3)-AirO.xy)/AirO.z),n=(AirO.xy+(c+(rd.xy>0))*AirO.z-o.xy)*inv;const float t2=max(min(n.x,n.y),t+1e-3);
+  if(all(c>=0)&&all(c<24)){const int i=(int)(c.y*24+c.x)*3;[loop]for(int m=0;m<2;m++){const bool there=m?AirLow[i/3].y>-1e8:Air[i].w>=0;if(!there)continue;const float h=((m?AirLow[i/3].x:Air[i].z)-o.z)/(abs(rd.z)<1e-6?1e-6:rd.z);if(h<t||h>=t2||h>e)continue;
+    const float2 g=frac((o.xy+rd.xy*h-AirO.xy)/AirO.z),d=min(g,1-g);const bool rim=min(d.x,d.y)<.03,wall=!m&&((Air[i+2].x>=0&&abs(g.x*3-1.5-Air[i+2].x)<.12)||(Air[i+2].z>=0&&abs(g.y*3-1.5-Air[i+2].z)<.12));s=lerp(s,(wall?float3(1.6,.6,0):m?float3(.1,.4,1.6):WallK.w>.5?float3(1.1,1.4,.1):float3(.1,1.4,.3))*lum,wall||rim?.7:.22);}}t=t2;}return s;}
 float3 Mix(float3 s,float4 v,float4 rf,float3 ca,float2 uv){
- if(Debug>.5){if(uv.x<.08&&uv.y<.08)return GAME?Glob():SAmb.Load(int4(0,0,0,0)).rgb*AmbGain;}
- s=s*ca*(1-saturate(rf.a))+rf.rgb;return s*(1-v.a)+v.rgb;}
+ if((int)Debug&1){if(uv.x<.08&&uv.y<.08)return GAME?Glob():SAmb.Load(int4(0,0,0,0)).rgb*AmbGain;}
+ s=s*ca*(1-saturate(rf.a))+rf.rgb;s=s*(1-v.a)+v.rgb;if(Debug>1.5)s=Ceilings(s,uv);return s;}
 [numthreads(8,8,1)]void Compose(uint3 id:SV_DispatchThreadID){if(any(float2(id.xy)>=FullSize))return;   // before DLSS: copy
  float2 uv=(float2(id.xy)+.5)/FullSize;float4 s=SScene.Load(int3(id.xy,0));float4 rf;float3 ca;float4 v=Upsample(uv,rf,ca);U2[id.xy]=float4(Mix(s.rgb,v,rf,ca,uv),s.a);}
 [numthreads(8,8,1)]void ComposeOut(uint3 id:SV_DispatchThreadID){uint w,h;U2.GetDimensions(w,h);if(id.x>=w||id.y>=h)return; // after: in place

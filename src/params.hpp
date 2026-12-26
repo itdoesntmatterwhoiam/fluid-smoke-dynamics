@@ -23,7 +23,7 @@ struct Tuning{ // same order as in the shader
  DetailStrength=1,FarStepScale=1,RenderDistance=80,FineRaySteps=112;};
 struct Options{float resolution=.667f,warmUp=1.8f,curve=1.25f,sleeping=20,tint_=.3f,softness=.16f,jet=6.5f,gain=8.5f,climbing=.55f,growing=.05f,rolling_=1,body=1;bool debug=false;V light_color{-.4f,-.3f,.85f};V colour{1,1,1};
  // 3.0
- float level=1,trim=1,gravity=1,speed=1,dispersion=3,expansion=.8f,spread=.18f,quality=1,dropoff=4,oldQuality=.35f,worldLight=1,shafts=0,reflections=1,budget=5;bool deband=true,gameLight=true,maxReal=false;
+ float level=1,trim=1,gravity=1,speed=1,dispersion=3,expansion=.8f,spread=.18f,quality=1,dropoff=4,oldQuality=.35f,worldLight=1,shafts=.5f,reflections=1,budget=5;bool deband=true,gameLight=true,maxReal=false;
  // 3.3: smoke per kind of ground as a share of asphalt (same order as Ground; asphalt itself is EmissionRate), wet roads, the game's wind
  float ground[GROUNDS]={1,.9f,.7f,.35f,.3f,0,0,0,0,0,0};float wetRoad=.25f,weather=1,roll=1,wake=1,linger=1,groundTint=3,driveDust=1;bool noWet=true;
  // 3.6: haze that stays after a session, the smoke's shadow on the world, flashlights and headlights
@@ -37,7 +37,9 @@ struct Options{float resolution=.667f,warmUp=1.8f,curve=1.25f,sleeping=20,tint_=
  // how strongly the kind of ground decides how its dust moves: gravel drops, dirt floats
  float dustWeight=1;
  // 3.8: tires smoke by their heat; every tire throws up dust, also a little from hard roads; the color comes from the track behind each tire, and is that of the soil on grass; smoke of other vehicles compared with the own one
- bool closeUp=true,carShape=true,walls=true,tireHeat=true,allTiresDust=true,trackColor=true,soilUnderGrass=true;float roadDust=0,othersAmount=.6f,othersDust=1,warmth=0;
+ bool showCeilings=false,tireLog=false,closeUp=true,carShape=true,walls=true,tireHeat=true,allTiresDust=true,trackColor=true,soilUnderGrass=true;float roadDust=0,othersAmount=.6f,othersDust=1,warmth=0;
+// 4.1.6: effects with a known visible fault have their own switch and are off until it is switched on
+ bool beamsOn=false,shaftsOn=false,worldShade=false; /* worldShade: the shade on the road reaches up into the smoke */
  // the look of smoke near the road and of smoke up high; in between it blends
  struct Layer{float density=1,brightness=1,edges=1;}low,high;
  // how layers of smoke add up (0 natural, 1 veil, 2 classic) and the brightest that smoke gets, as a share of white paper in the same light

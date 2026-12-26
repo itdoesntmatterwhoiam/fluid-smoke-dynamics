@@ -23,6 +23,11 @@ struct Wheel {
     int way = 0, from = 0;                            // from: where the radius comes from. 1 measured, 2 from another wheel of the same vehicle, 3 the game's own number
     float before = 0, held = 0, settled = 0;
     float road = 0, tread = 0, guess = 0, steady = 0, slow = 0, fast = 0, odd = 0; bool judged = false, spun = false, up = false, free = false, rolled = false, carried = false, untold = false; float slid = 0; /* free: the front wheel of a bike, which no engine drives. slid: how long it has been sliding sideways, s */ // up: not all wheels are on the ground, so its turning proves no size. see learn_size. spun: it was seen spinning while the car stood, and has not caught up with the road since
+    // steer: where a front wheel points against the car, rad, above 0 to the left. trust: how far that is believed, 0-1. aimed: both come from Steering, see there. angle: between where it points and where it goes, rad
+    float steer = 0, trust = 0, angle = 0, idle = 0; bool aimed = false;
+    // A single wrong or missing reading must not change the skid, see turns_at. since: how long ago a reading was taken over, s. gap: the same for the angles in a. odd_by: how far the last refused reading was off, b: its angles
+    // burnt: time since the game last said burnout. source: 1 the game's record, 2 the bone, 0 nothing now. no: what is wrong with this reading: 1 missing, 2 jumped, 3 stuck or jumps all the time
+    V b[3]; float past[4]{}, past_dt[4]{}; int pasts = 0; /* the last turns seen from the angles, and how long each took */ float since = 9, gap = 0, odd_by = 0, burnt = 9; int source = 0, no = 0; bool recorded = false, measured = false, trusted = true;
     float size() const { return radius > 0 ? radius : hub > 0 ? hub : .33f; }      // the best guess
 };
 // Whether the game really reports turning wheels is found out while driving: a rolling wheel has to match the speed of the car.
@@ -152,6 +157,7 @@ private:
     std::vector<int> hits = std::vector<int>(SpinFinder::N); std::vector<float> off = std::vector<float>(SpinFinder::N);
     int sizes[80]{}, tries = 0, wheels = 0, different = 0, right = 0, wrong = 0;
 };
+inline float eased(float a, float b, float x) { x = std::clamp((x - a) / (b - a), 0.f, 1.f); return x * x * (3 - 2 * x); }
 // Heat of a tire, in degrees above the air. The outer skin of the tread heats within a second or two and gives its heat to the rest of the tire, the road and the wind.
 // The rest warms up slowly, so tires that were used hard smoke again sooner. Rubber starts to smoke at about 150 degrees and smokes fully from 260.
 struct TireHeat {
@@ -176,6 +182,38 @@ struct TireHeat {
     // How much smoke a hot tire gives by the speed it slides at, 0-1.35. Below a usual burnout less, but not next to nothing.
     static float amount(float slip) { return slip < 15 ? std::max(.1f, .7818f * std::sqrt(std::max(0.f, slip) / 15)) : std::min(1.35f, .1f + slip / 22); }
     float smoke() const { const float x = std::clamp((skin - 150) / 110, 0.f, 1.f); return x * x * (3 - 2 * x); } // 0-1
+};
+// The smoke of one tire. What burns rubber is the work the tread does on the road: how fast it slides (m/s, only the part that really slides), times the weight on it, times how hard the ground holds it.
+// Heat decides whether it can smoke, the work right now decides how much. A usual burnout, 15 m/s with its own weight on dry asphalt, gives the same as ever.
+struct Rubber {
+    TireHeat h; float time = 0, out = 0, work = 0; // time: warm-up without Tire Heat. out: smoke now, with its rise and fall
+    bool hot() const { return time > 0 || h.skin > 15 || h.core > 15; }
+    static float smokes(float slide) { return TireHeat::amount(slide) * eased(.8f, 5, slide); }        // nothing below a walking pace, all of it from a real slide on
+    static constexpr float WISP_HEAT = 165;                                                             // scuffing without sliding never gets a tire hotter than this: it just begins to smell
+    struct In { float slides = 0, speed = 0, scuffs = 0, rub = 0, load = 1, hold = 1, wet = 0, road = 0, puff = 0, part = 1, amount = 1; bool heat = true; float warmUp = 1.8f, curve = 1.25f, rise = .55f; }; // slides 0-1, speed: Slip. hold: of the ground, 0-1. road: speed of the vehicle
+    // Returns how much rubber stays on the road, 0-1.
+    float step(const In& x, float dt)
+    {
+        const bool slides = x.slides > .02f, scuffs = x.heat && !slides && x.scuffs > .02f; work = slides ? x.speed * x.load : 0;
+        const int n = std::clamp(int(std::ceil(dt / .0168f)), 1, 8); const float d = dt / n;           // the same steps at any frame rate
+        for (int i = 0; i < n; i++) {
+            if (slides) time = std::min(1.f, time + d * (.45f + .55f * x.slides) / std::clamp(x.warmUp, .2f, 5.f)); else time = std::max(0.f, time - d * .8f);
+            h.step(slides ? work : scuffs && h.skin < WISP_HEAT ? std::min(x.rub * x.scuffs * x.load, 6.f) : 0, x.hold, x.road, x.wet, x.warmUp, d);
+        }
+        const float t = std::clamp((time - .05f) / .95f, 0.f, 1.f), q = std::max(x.heat ? h.smoke() : t * t * (3 - 2 * t), std::clamp(x.puff, 0.f, 1.f)), hot = std::pow(q, x.curve);
+        float to = 0;
+        if (x.puff > .02f && slides) to = x.slides * (x.heat ? TireHeat::amount(x.speed) : std::clamp(.45f + x.speed / 33, .45f, 1.35f));
+        else if (slides) to = std::min(1.f, x.slides * 3) * (x.heat ? smokes(x.speed) : std::clamp(.45f + x.speed / 33, .45f, 1.35f) * eased(.8f, 5, x.speed)) * std::min(x.load, 1.8f); // in step with the weight: what one tire gains the other loses
+        else if (scuffs) to = .04f * x.scuffs;
+        const float laid = std::min(1.f, to / .7818f);
+        to *= hot * std::clamp(x.part, 0.f, 2.f) * x.amount;
+        // Builds up as slowly as the setting says, but ends with the slide: whatever the setting, almost nothing is left after half a second.
+        out += (to - out) * (1 - std::exp(-dt / (to > out ? std::max(.02f, x.rise) : std::clamp(x.rise * .6f, .02f, to > 0 ? .2f : .09f))));
+        if (x.puff > .02f) out = std::max(out, to);
+        if (to <= 0) out = std::max(0.f, out - dt * .12f);
+        if (out < .004f && to <= 0) out = 0;
+        return slides ? laid * q : 0;
+    }
 };
 // Water on a tire, 0-1. Wet ground wets it. On dry ground only turning gets the water off: fast when the tread skids over the road, slowly when it rolls. Standing still it stays wet.
 inline float tire_wet(float wet, float ground, float speed, float skid, float dt)
@@ -261,7 +299,6 @@ inline float tread_over_road(const Wheel& w, const SpinSource& src, float v)
 struct Make { bool bike = false, bicycle = false, quad = false; int kind = -1; float weight = 0, width = 1.9f, length = 4.6f; int wheels = 4; bool plane = false, heli = false; }; // kind: the game's class of the vehicle. weight: as the game gives it, 0 not known
 // Trucks, buses and their trailers: long, on big wheels, and of such a class or that heavy.
 inline bool heavy(const Make& m) { return !m.bike && !m.bicycle && !m.quad && (m.length > 6.4f || (m.length > 5.4f && (m.kind == 10 || m.kind == 17 || m.kind == 18 || m.kind == 19 || m.kind == 20 || m.wheels > 4)) || m.weight > 5000); }
-inline float eased(float a, float b, float x) { x = std::clamp((x - a) / (b - a), 0.f, 1.f); return x * x * (3 - 2 * x); }
 inline Patch tire_patch(const Make& m, float radius, int wheel)
 {
     const auto between = [](Patch a, Patch b, float k) { return Patch{a.wide + (b.wide - a.wide) * k, a.length + (b.length - a.length) * k, a.load + (b.load - a.load) * k, 1}; };
@@ -276,7 +313,8 @@ inline Patch tire_patch(const Make& m, float radius, int wheel)
     p.size = 1 + (r / .34f - 1) * (1 - eased(.24f, .3f, r) * (1 - eased(.42f, .5f, r)));             // any usual car wheel counts as 1: cars look the same as ever
     return p;
 }
-struct Slip { float amount = 0, speed = 0; int way = 0; float scuff = 0, rub = 0; void none() { amount = scuff = 0; } }; // 0-1; tread over the road in m/s; way: 1 spins forward, -1 backward, 0 not known
+enum Why { GRIPS, SPINS, LOCKS, SIDEWAYS, SCUFFS, LANDS, BURNOUT_FLAG, WHYS };                          // why a tire smokes or gets hot, for the journal and the tire log
+struct Slip { float amount = 0, speed = 0; int way = 0; float scuff = 0, rub = 0; int why = GRIPS; void none() { amount = scuff = 0; why = GRIPS; } }; // 0-1; tread over the road in m/s; way: 1 spins forward, -1 backward, 0 not known
 // rot: angles of the wheel's bone, null if not known. vel: of the car at this wheel. burn, gas: only used while the turning cannot be measured.
 // rate: turning speed from the game's own record in rad/s, above 0 rolls forward, null if not known. It is exact, so it goes before what the angles say.
 // Can a real wheel turn like that? The game keeps numbers in cars it no longer moves: they stay the same to the last digit, or jump about. A real wheel does neither:
@@ -284,16 +322,19 @@ struct Slip { float amount = 0, speed = 0; int way = 0; float scuff = 0, rub = 0
 // speed: of the car. burn: the game itself says burnout; a rev limiter may then hold the speed exactly. dt: game time, so slow motion changes nothing. Call once per frame, after wheel_slip.
 inline bool wheel_believed(Wheel& w, float speed, bool burn, float dt)
 {
+    burn = burn || w.burnt < .2f;                       // the game's word for it comes and goes for moments
+    if (w.measured && w.since > 0 && w.since < .25f) return w.trusted; // no new reading now: nothing new to judge
     if (dt > 0) {
         const float leap = std::abs(w.turn - w.before);
         w.held = std::abs(w.turn) > 1 && leap == 0 ? w.held + dt : 0;
-        if (leap > 2 + 400 * dt) w.settled = -.1f;
+        if (leap > 2 + 400 * dt) w.settled = w.settled > .9f ? .15f : -.1f; // one real leap of a wheel that turned well for long: a chirp, the brakes
         else if (leap > 0 || burn) w.settled = std::min(w.settled + dt, 1.f);
         else if (w.held > .1f) w.settled = std::min(w.settled, 0.f);
         w.before = w.turn;
     }
-    if (!burn && w.held > .3f) return false;
-    return speed >= 3 || std::abs(w.turn) < 1 || w.settled >= (burn ? 0.f : .1f);
+    w.trusted = !(!burn && w.held > .3f) && (speed >= 3 || std::abs(w.turn) < 1 || w.settled >= (burn ? 0.f : .1f));
+    if (!w.trusted) w.no = 3;
+    return w.trusted;
 }
 // The front tire of something on two wheels. No engine drives it, so it can never turn faster than the road passes under it: what looks like that is the bike leaning, a bump or a small error in its size.
 // It smokes when the brake makes it turn clearly slower. Sideways it holds more than a car tire, for it leans into the turn, and pushes a little in every fast one: only a clear slide that lasts counts, as in a fall.
@@ -315,30 +356,148 @@ inline bool carried_along(float front, float rear, float size_front, float size_
     const auto same = [](float a, float b) { return std::abs(a - b) <= .003f * std::max(std::abs(a), std::abs(b)); };
     return std::abs(front) > .5f && std::abs(rear) > .5f && (same(front, rear) || same(front * size_front, rear * size_rear));
 }
+// How the weight moves between the tires. The game does not tell the load on a wheel, so it is worked out from how the vehicle speeds up, brakes and turns: that pushes at the height of its middle,
+// and the tires hold against it. 1: what the tire carries when nothing happens. How the weight is spread at rest is not known either, so every tire of a kind starts with the same.
+struct Weight {
+    V was, a; bool had = false; float height = .5f, sx = 0, sy = 0, mx = 0, my = 0; // a: acceleration, m/s2. mx, my: middle of the wheels, sx, sy: mean square of how far they stand from it
+    void place(const V* at, const bool* there, int n, float tall)
+    {
+        float k = 0; mx = my = sx = sy = 0;
+        for (int i = 0; i < n; i++) if (there[i]) mx += at[i].x, my += at[i].y, k++;
+        if (k < 2) return;
+        mx /= k; my /= k;
+        for (int i = 0; i < n; i++) if (there[i]) sx += (at[i].x - mx) * (at[i].x - mx) / k, sy += (at[i].y - my) * (at[i].y - my) / k;
+        height = std::clamp(tall * .38f, .3f, 1.5f);
+    }
+    void step(V vel, float dt)
+    {
+        if (dt <= 1e-4f) return;
+        if (had) { V now = (vel - was) * (1 / dt); now.z = 0; const float l = len(now); if (l > 13) now = now * (13 / l); a = a + (now - a) * (1 - std::exp(-dt / .15f)); } // harder than that is a crash
+        was = vel; had = true;
+    }
+    void forget() { had = false; a = {}; }
+    // at: the wheel seen from the car, x to the right, y ahead. leans: it leans into turns, so those move no weight sideways.
+    float on(V at, V right, V fwd, bool leans) const
+    {
+        float l = 1;
+        if (sy > .04f) l -= height / 9.81f * dot(a, fwd) * (at.y - my) / sy;
+        if (sx > .04f && !leans) l -= height / 9.81f * dot(a, right) * (at.x - mx) / sx;
+        return std::clamp(l, .05f, 2.2f);
+    }
+};
+// Where the front wheels point. The game tells the angles of a wheel as it was drawn last. That is right as long as the car is on the screen. One that is not seen keeps its old angles while it drives around a corner,
+// and then its front wheels seem to be dragged sideways: smoke out of nothing. So the angle is only believed when everything fits, and else no smoke is made from it.
+//  - A rear wheel does not steer. Its angle comes the same way, so how far that is off tells how old the readings are. A little late: taken off again. A lot: not believed.
+//  - Left and right point nearly the same way. No wheel steers further than some 60 degrees, or faster than a hand can turn it.
+//  - A wheel that rolls has other angles in every picture. The same ones to the last digit mean that it is not drawn.
+//  - Front tires that slide sideways pull hard at the vehicle: it turns or slows down. One that just goes on has no sliding front tires, whatever the angle says (see believed).
+struct Steering {
+    V old; float held = 0, last = 0, settled = 0, angle[2]{}, trust = 0; bool had = false; int no = 0; // no: why it is not believed. 1 not read, 2 old, 3 left and right differ, 4 too far, 5 jumped
+    static bool axle(V rot, float unit, V right, float& out)
+    {
+        V a[3]; euler_axes(rot, a, unit); V x = dot(a[0], right) < 0 ? a[0] * -1.f : a[0]; x.z = 0;
+        if (len(x) < .5f) return false;
+        out = std::atan2(cross(right, x).z, dot(right, x)); return true;
+    }
+    float believed(float pull) const { return trust * eased(.5f, 1.8f, pull); }                          // pull: acceleration of the vehicle over the ground, m/s2
+    void unknown(int why) { no = why; trust = 0; settled = 0; }
+    // left, right, rear: angles of those wheels, null if not read. turns: how fast the front wheels turn, rad/s
+    void look(const V* left, const V* right_, const V* rear, float unit, V right, float yaw, float turns, float dt)
+    {
+        if (dt <= 1e-4f) return;
+        float l = 0, r = 0, e = 0; const bool a = left && axle(*left, unit, right, l), b = right_ && axle(*right_, unit, right, r);
+        if (!a && !b) { had = false; return unknown(1); }
+        const V now = a ? *left : *right_; held = had && now.x == old.x && now.y == old.y && now.z == old.z && std::abs(turns) > 2 ? held + dt : 0; old = now;
+        if (rear && axle(*rear, unit, right, e)) { if (std::abs(e) > .12f + std::abs(yaw) * (std::min(dt, .1f) * 2 + .02f)) { had = false; return unknown(2); } l -= e; r -= e; }
+        if (!a) l = r; if (!b) r = l;
+        const float mid = (l + r) * .5f; const bool jumped = had && std::abs(mid - last) > .1f + 9 * dt; last = mid; had = true;
+        if (held > .05f) return unknown(2);
+        if (std::abs(l - r) > .26f) return unknown(3);
+        if (std::abs(mid) > 1.05f) return unknown(4);
+        if (jumped) return unknown(5);
+        angle[0] = l; angle[1] = r; no = 0; settled += dt;
+        if (settled > .1f) trust += (1 - trust) * (1 - std::exp(-dt / .08f));                       // comes in smoothly, so nothing jumps when a car gets near enough to be read
+    }
+};
+// A tire that spins on hard ground pushes the vehicle forward, always. One that seems to spin for a while although the vehicle gets no faster and does not turn is not spinning: its number is wrong, or its size.
+inline bool spins_for_nothing(Wheel& w, const Slip& q, float speed, float yaw, float pull, bool burn, float dt)
+{
+    const bool odd = q.why == SPINS && !burn && speed > 3 && speed < 25 && std::abs(yaw) < .1f && std::abs(pull) < .4f;
+    w.idle = odd ? std::min(w.idle + dt, 1.2f) : std::max(0.f, w.idle - (q.why == SPINS && std::abs(pull) < .8f ? 0 : 2 * dt));
+    return w.idle > .7f;
+}
+// along: speed of the wheel over the road. One that gripped and still turns with the road needs no second look.
+// Takes over a new turning speed, unless it leaps further than a wheel can speed up or slow down. Then it has to be seen twice, to the same side: a real change comes one reading later, a wrong one never.
+inline bool turns_at(Wheel& w, float now)
+{
+    w.odd_by = 0; w.since = 0; w.measured = true; w.turn = std::clamp(now, -500.f, 500.f); return true;
+}
+inline float leap_of(float dt) { return 2 + 400 * std::min(dt, .04f); }
+inline bool take_turn(Wheel& w, float now, float dt, float along)
+{
+    const float leaps = now - w.turn;
+    if (w.since > .25f || std::abs(leaps) <= leap_of(dt) || w.odd_by * leaps > 0 || (w.slip < 1 && std::abs(now * w.size() + along) < 1.5f)) return turns_at(w, now);
+    w.odd_by = leaps; w.no = 2; return false;
+}
+// How far a wheel turned about its axle between two looks at its angles, -pi to pi. Whole turns do not show.
+inline float turned(const V* from, const V* to, V axle)
+{
+    V s{}; float tr = 0;
+    for (int i = 0; i < 3; i++) { s = s + cross(from[i], to[i]) * .5f; tr += dot(from[i], to[i]); }
+    return std::atan2(dot(s, axle), (tr - 1) * .5f);
+}
+inline float wrapped(float x) { return x - 6.28318531f * std::round(x / 6.28318531f); }
+// The turning speed behind such a turn. With few looks a second a fast wheel goes half around or more in between, so several speeds fit. The right one also fits the turns before:
+// no two moments last equally long, and a wrong number of whole turns gives another speed each time. When they do last equally long, the one closest to near_ is taken. most: faster than any wheel turns.
+inline float speed_behind(const Wheel& w, float an, float dt, float near_, float rolls, float most, int pasts)
+{
+    if (std::abs(an) < .02f && w.pasts && std::abs(w.past[0]) < .02f) return an / dt;                     // no turn at all, twice: it stands
+    float best = 1e9f, is = an / dt; const int k0 = int(std::ceil((-most * dt - an) / 6.28318531f)), k1 = int(std::floor((most * dt - an) / 6.28318531f));
+    for (int k = k0; k <= k1; k++) {
+        const float x = (an + 6.28318531f * k) / dt; float off = .006f * std::min(std::abs(x - near_), std::abs(x - rolls)), count = 1; // rolls: turning with the road, always a good guess
+        for (int i = 0; i < pasts; i++) off += (count *= .75f) * std::abs(wrapped(x * w.past_dt[i] - w.past[i]));
+        if (off < best) best = off, is = x;
+    }
+    return is;
+}
 inline Slip wheel_slip(Wheel& w, SpinSource& src, const V* rot, V right, V fwd, V vel, bool front, bool burn, float gas, float dt, const float* rate = nullptr)
 {
     bool read = false;
+    w.since += dt; w.gap += dt; w.burnt = burn ? 0 : w.burnt + dt; w.no = 0; w.source = rate ? 1 : 0;
+    const struct { float turn, since, odd_by; bool measured; } kept{w.turn, w.since, w.odd_by, w.measured}; // with both, the angles are only looked at to find out how to ask for them
+    const bool burning = burn || (w.burnt < .2f && gas > .1f);
     if (rot && dt > 1e-4f) {
         V n[3];
         if (w.way != src.which) { w.way = src.which; w.had = false; } // asked in another way now: nothing measured before counts
         euler_axes(*rot, n, src.unit());
-        if (w.had) {
-            V s{}; // how far the wheel turned since the last frame, from its old and new directions
-            float tr = 0;
-            for (int i = 0; i < 3; i++) { s = s + cross(w.a[i], n[i]) * .5f; tr += dot(w.a[i], n[i]); }
-            float an = std::atan2(dot(s, right), (tr - 1) * .5f);
-            an += 6.28318531f * std::round((w.turn * dt - an) / 6.28318531f); // more than half a turn per frame: the one closest to how it turned before
-            w.turn = std::clamp(an / dt, -500.f, 500.f);
-            read = true;
-        } else w.turn = -dot(vel, fwd) / w.size();
-        for (int i = 0; i < 3; i++) w.a[i] = n[i];
+        if (!rate) w.source = 2;
+        if (w.had && w.gap < .3f) {
+            const float an = turned(w.a, n, right), most = std::max(60.f, len(vel) + 30) / w.size();
+            // Nothing fits better than anything else at first. When the game says burnout, it is a speed that spins, not one that seems to stand or run backward.
+            const float near_ = burning && !rate && src.good && std::abs(an) > .1f && w.turn > -8 && std::abs(dot(vel, fwd)) < 1.5f ? -(5 + 20 * gas) / w.size() : w.turn;
+            const float rolls = std::abs(dot(vel, fwd)) > 3 ? -dot(vel, fwd) / w.size() : near_, now = speed_behind(w, an, w.gap, near_, rolls, most, w.pasts); const bool odd = w.odd_by != 0; const float last = odd ? turned(w.b, n, right) : an;
+            const float once = odd ? speed_behind(w, last, dt, w.turn + w.odd_by, rolls, most, 0) : now; // since the refused angles, should those have been right after all
+            if (!src.good) read = turns_at(w, now);                                                      // still finding out how to ask: every answer counts
+            else read = take_turn(w, std::abs(now - w.turn) <= leap_of(dt) ? now : once, dt, dot(vel, fwd));
+            if (!read) for (int i = 0; i < 3; i++) w.b[i] = n[i];
+            else {
+                const bool leapt = odd && w.turn != now; if (leapt) w.pasts = 0;                          // it really changed: what was before counts no more
+                for (int i = 3; i > 0; i--) w.past[i] = w.past[i - 1], w.past_dt[i] = w.past_dt[i - 1];
+                w.past[0] = leapt ? last : an; w.past_dt[0] = leapt ? dt : w.gap; w.pasts = std::min(w.pasts + 1, 4);
+            }
+        } else if (w.since > .25f || !w.measured) w.turn = -dot(vel, fwd) / w.size();
+        if (!w.had || w.gap >= .3f) w.pasts = 0;
+        if (read || !w.had || w.gap >= .3f) { for (int i = 0; i < 3; i++) w.a[i] = n[i]; w.gap = 0; }
         w.had = true;
-    } else w.had = false;
-    if (read && src.good) { // a steered wheel rolls where it points
+    } else if (rate || w.gap >= .3f) w.had = false;
+    const V ahead = fwd, across = right;
+    if (front && w.aimed) { // where it points comes from Steering
+        const float c = std::cos(w.steer), s = std::sin(w.steer); const V x = right * c + fwd * s; right = {x.x, x.y, 0}; right = right * (1 / std::max(len(right), .01f)); fwd = {-right.y, right.x, 0};
+    } else if (read && src.good) { // a steered wheel rolls where it points
         V x = dot(w.a[0], right) < 0 ? w.a[0] * -1.f : w.a[0];
         if (dot(x, right) > .5f) { x.z = 0; right = x * (1 / len(x)); fwd = {-right.y, right.x, 0}; }
     }
-    const bool steered = read && src.good, angles = read;
+    const bool steered = w.aimed ? w.trust > 0 : read && src.good, angles = read;
     if (angles && !src.good && std::abs(dot(vel, fwd)) > 2.5f && std::abs(dot(vel, fwd)) < 25 && std::abs(dot(vel, right)) < .6f && !burn) { // proven once is enough: later a mismatch means that the tires skid
         const float q = -dot(vel, fwd) / (std::abs(w.turn) > .01f ? w.turn : .01f);
         const float size = w.radius > 0 ? w.radius : w.hub; // while nothing is known of the size, a usual one speaks for this way of asking, an unusual one neither for nor against it
@@ -346,19 +505,27 @@ inline Slip wheel_slip(Wheel& w, SpinSource& src, const V* rot, V right, V fwd, 
         if (src.score >= 24) src.good = true;
         if (src.score <= -24) { src.score = 0; src.which++; src.tried++; }
     }
-    if (rate) { w.turn = std::clamp(-*rate, -500.f, 500.f); read = true; }
-    bool known = rate || (read && src.good);
-    const float vl = dot(vel, fwd), v = std::sqrt(vel.x * vel.x + vel.y * vel.y);
+    if (rate) w.turn = kept.turn, w.since = kept.since, w.odd_by = kept.odd_by, w.measured = kept.measured, w.no = 0, read = take_turn(w, -*rate, dt, dot(vel, fwd)); if (read) w.recorded = rate != nullptr;
+    const bool fresh = read && (rate || src.good);
+    if (!w.source || (w.source == 2 && !read && !w.no)) w.no = 1;
+    bool known = fresh || (w.measured && (src.good || w.recorded) && w.since < .25f);         // for a moment without a reading the wheel turns on as it did
+    const float v = std::sqrt(vel.x * vel.x + vel.y * vel.y), believed = front && w.aimed ? w.trust : 1;
+    const float vl = dot(vel, fwd) * believed + dot(vel, ahead) * (1 - believed);
     float la = std::abs(dot(vel, right));
     // Angles tell the turning only while it is less than half a turn from one frame to the next.
     // Turned that far, a wheel of unknown size looks just like one that stands still or turns the other way. Nothing is made of that.
-    if (!rate && known && w.radius <= 0 && w.hub <= 0 && std::abs(vl) * dt > .42f) known = w.had = false, w.road = 0;
-    if (known) learn_size(w, src, !w.up && std::abs(vl) > 2.5f && std::abs(vl) < 70 && la < .6f && !burn && w.turn * vl < 0 && (rate || std::abs(w.turn) * dt < 2.6f) ? std::abs(vl) : 0, dt, rate ? .025f : .05f);
+    if (!rate && known && w.radius <= 0 && w.hub <= 0 && std::abs(vl) * dt > .42f) known = w.had = w.measured = false, w.road = 0, w.since = 9;
+    if (fresh && known) learn_size(w, src, !w.up && std::abs(vl) > 2.5f && std::abs(vl) < 70 && la < .6f && !burn && w.turn * vl < 0 && (rate || std::abs(w.turn) * dt < 2.6f) ? std::abs(vl) : 0, dt, rate ? .025f : .05f);
     // Without knowing where a front wheel points, or anything of the turning, sideways motion alone proves a skid only beyond any steering angle (40 degrees). Less is not guessed at.
-    if (!known || (front && !steered)) la = v * std::sin(std::max(0.f, std::atan2(la, std::abs(vl)) - .7f));
+    // Partly believed: partly counted.
+    {
+        const auto beyond = [&](float s, float f) { return v * std::sin(std::max(0.f, std::atan2(s, std::abs(f)) - .7f)); };
+        if (!known || (front && !steered)) la = beyond(std::abs(dot(vel, across)), dot(vel, ahead)); else if (believed < 1) la = la * believed + beyond(std::abs(dot(vel, across)), dot(vel, ahead)) * (1 - believed);
+    }
     if (v < 3) la = 0;
     w.side += (la - w.side) * (1 - std::exp(-dt / .03f)); // a kerb or a bump is no slide
-    la = w.side;
+    la = w.side; w.angle = v > 1 ? std::atan2(la, std::max(std::abs(vl), .5f)) : 0;
+    const auto smooth = [&](float& x, float to) { x += (to - x) * (1 - std::exp(-dt * (to < x ? 20 : 8))); }; // ends faster than it begins: a tire that grips again is done
     Slip r;
     if (known) {
         if (std::abs(vl) < 1.5f && std::abs(w.turn) > 12) w.spun = true;
@@ -369,16 +536,19 @@ inline Slip wheel_slip(Wheel& w, SpinSource& src, const V* rot, V right, V fwd, 
         const FrontTire f = w.free ? front_tire(w, la, w.lon, v, dt) : FrontTire{};
         r.amount = w.free ? f.slides : tire_slides(la, o, v);
         r.way = o > 2 ? (w.lon > 0 ? 1 : -1) : 0;
-        w.slip += (r.amount * std::sqrt(la * la + o * o) - w.slip) * (1 - std::exp(-dt * 8));
+        smooth(w.slip, r.amount * std::sqrt(la * la + o * o));
         r.scuff = w.free ? f.scuffs : tire_scuffs(la, o, v);
-        w.rub += (r.scuff * std::sqrt(la * la + o * o) - w.rub) * (1 - std::exp(-dt * 8));
+        smooth(w.rub, r.scuff * std::sqrt(la * la + o * o));
         r.rub = w.rub;
+        const bool drags = la / std::max(1.5f, .225f * v) > o / (2 + .08f * v); // what uses up more of the grip is the reason
+        r.why = r.amount > .02f ? drags ? SIDEWAYS : std::abs(w.turn) * w.size() > std::abs(vl) ? SPINS : LOCKS : r.scuff > .02f ? SCUFFS : GRIPS;
     } else {
         w.lon = 0;
-        const float dl = w.free ? front_tire(w, la, 0, v, dt).slides : tire_slides(la, 0, v), b = burn && !front ? std::clamp(1 - (v - 2) / 5, 0.f, 1.f) : 0; // nothing known yet: a car that drives off is no longer doing a burnout
+        const float dl = w.free ? front_tire(w, la, 0, v, dt).slides : tire_slides(la, 0, v), b = burning && !front ? std::clamp(1 - (v - 2) / 5, 0.f, 1.f) : 0; // nothing known yet: a car that drives off is no longer doing a burnout
         r.amount = std::max(dl, b);
-        const float to = r.amount <= 0 ? 0 : b > dl ? 5 + 20 * gas : la + (burn ? gas * 9 : 0); // an estimate
-        w.slip += (to - w.slip) * (1 - std::exp(-dt * (to > w.slip ? 2.2f : 3.5f)));
+        const float to = r.amount <= 0 ? 0 : b > dl ? 5 + 20 * gas : la + (burning ? gas * 9 : 0); // an estimate
+        w.slip += (to - w.slip) * (1 - std::exp(-dt * (to > w.slip ? 2.2f : 12.f)));
+        r.why = r.amount > .02f ? b > dl ? BURNOUT_FLAG : SIDEWAYS : GRIPS;
     }
     r.speed = w.slip;
     return r;
