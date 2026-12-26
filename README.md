@@ -1,3 +1,12 @@
+> [!CAUTION]
+> # DO NOT USE 4.1.6 YET. USE 4.1.3.
+> **4.1.6 has a serious bug.** Smoke can appear by itself along walls, and then a large part of the screen can turn black.
+>
+> ## [Download 4.1.3 here](https://github.com/itdoesntmatterwhoiam/fluid-smoke-dynamics/releases/tag/v4.1.3)
+> Please stay on 4.1.3 until a fixed version is out. A fix is being worked on.
+>
+> **Already on 4.1.6 and the screen turned black?** Turn the mod off in the VISE menu, close the game and install 4.1.3.
+
 # Fluid Smoke Dynamics 4.1.6
 
 **Built on and for Vodka.**
