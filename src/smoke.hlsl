@@ -597,7 +597,7 @@ float TireSmoke(float3 w,float dt,out float3 mo,out float3 tm,out float4 sm){flo
   if(add>0){float k=saturate(add/max(f.x,1e-5));ti=lerp(ti,t/add,k);st=lerp(st,s/add,k);}}
  // Walls: no smoke inside, and what blows against them turns aside and slides along.
  if(WallK.y>0&&f.x>0){int in_=0;[loop]for(int i=0;i<4;i++)in_+=WallAt(w+float3(i&1?.15:-.15,i&2?.15:-.15,0));if(in_>2){f.x=0;ol=0;}
-  else [loop]for(int j=0;j<8;j++){float a=j*.785398;float4 m=WallMapAt(w.xy+float2(cos(a),sin(a))*.55);if(m.x>0&&w.z<m.y)f.yz-=m.zw*min(0,dot(f.yz,m.zw));}}
+  else [loop]for(int j=0;j<8;j++){float a=j*.785398;const float2 to=float2(cos(a),sin(a));const float4 m=WallMapAt(w.xy+to*.55);if(m.x>0&&w.z<m.y&&w.z>m.w)f.yz-=to*max(0,dot(f.yz,to));}}   // there stands a wall in this direction: nothing moves towards it. (4.1.6 took how sure and how high the wall is for the direction it faces: smoke that touched one got speeds beyond all measure and grew into a block)
  if(AirO.w>0&&f.w>0&&RoofBetween(w.xy,w.z,TrailO.z+TZf(id.z+1.5)))f.w=0;   // spreads out under a ceiling
  {float co=Coin(id);f.x*=co;ol*=co;}
  U4[id]=f.x<.00005?0:f;UA[id]=f.x<.00005?0:float4(min(ol,f.x),ti*f.x);UP[id]=f.x<.00005?0:st*f.x;
