@@ -1,10 +1,10 @@
 # What changed since the original 2.3
 
-Fluid Smoke Dynamics is based on Volumetric Drift Smoke 2.3 by robin00795. The core is theirs: the 3D smoke simulation, the connection to DLSS, hiding the game's own tire smoke, and the smoke flowing around cars. This page compares 2.3 with 4.1.6 directly. Things added and later removed between the two are left out. The version-by-version history is in [CHANGELOG.md](CHANGELOG.md).
+Fluid Smoke Dynamics is based on Volumetric Drift Smoke 2.3 by robin00795. The core is theirs: the 3D smoke simulation, the connection to DLSS, hiding the game's own tire smoke, and the smoke flowing around cars. This page compares 2.3 with 4.1.7 directly. Things added and later removed between the two are left out. The version-by-version history is in [CHANGELOG.md](CHANGELOG.md).
 
 ## At a glance
 
-| | Original 2.3 | Fluid Smoke Dynamics 4.1.6 |
+| | Original 2.3 | Fluid Smoke Dynamics 4.1.7 |
 |---|---|---|
 | Language | French | English (French settings files still work) |
 | Settings | 36, in a text file | 143, in the VISE menu and in the file |

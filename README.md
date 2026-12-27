@@ -1,13 +1,4 @@
-> [!CAUTION]
-> # DO NOT USE 4.1.6 YET. USE 4.1.3.
-> **4.1.6 has a serious bug.** Smoke can appear by itself along walls, and then a large part of the screen can turn black.
->
-> ## [Download 4.1.3 here](https://github.com/itdoesntmatterwhoiam/fluid-smoke-dynamics/releases/tag/v4.1.3)
-> Please stay on 4.1.3 until a fixed version is out. A fix is being worked on.
->
-> **Already on 4.1.6 and the screen turned black?** Turn the mod off in the VISE menu, close the game and install 4.1.3.
-
-# Fluid Smoke Dynamics 4.1.6
+# Fluid Smoke Dynamics 4.1.7
 
 **Built on and for Vodka.**
 
@@ -79,7 +70,7 @@ Every cloud is simulated in 3D. Based on **Volumetric Drift Smoke 2.3 by robin00
 
 ## Compared with the original
 
-| | Original 2.3 | Fluid Smoke Dynamics 4.1.6 |
+| | Original 2.3 | Fluid Smoke Dynamics 4.1.7 |
 |---|---|---|
 | Who makes smoke | Your car, rear tires | Your car and up to 16 others, from the tires that skid |
 | Size of the plume | The same for every tire | Follows the size of the tire |
@@ -110,7 +101,7 @@ Every cloud is simulated in 3D. Based on **Volumetric Drift Smoke 2.3 by robin00
 
 **Install by hand**
 1. Close the game.
-2. Download `Fluid_Smoke_Dynamics_4.1.6_files_only.zip` from Releases and unpack it.
+2. Download `Fluid_Smoke_Dynamics_4.1.7_files_only.zip` from Releases and unpack it.
 3. Place both `.asi` files in your VISE plugins folder: `Vodka\bin\plugins`.
 4. Optional, for the recommended settings: put `Fluid Smoke Dynamics.ini` in the same folder. It replaces your own settings if you have any.
 5. Start the game.
@@ -129,7 +120,7 @@ The settings are in the VISE menu, under Extensions & Custom Menus. Game running
 - The game's own tire smoke is hidden for every car. You can turn that off.
 
 ## Build it yourself
-The source of 4.1.6 is in `Fluid_Smoke_Dynamics_4.1.6_source.zip` under Releases. You need Visual Studio with C++, the Windows SDK, and a copy of the VISE source, which is not included. Put that copy in a folder named `vise` here, then run `build.bat`. `test.bat` runs the tests outside the game.
+The source of 4.1.7 is in `Fluid_Smoke_Dynamics_4.1.7_source.zip` under Releases. You need Visual Studio with C++, the Windows SDK, and a copy of the VISE source, which is not included. Put that copy in a folder named `vise` here, then run `build.bat`. `test.bat` runs the tests outside the game.
 
 ## Credits
 - **robin00795**: the original mod, including the 3D smoke simulation, the connection to DLSS and hiding the game's own tire smoke

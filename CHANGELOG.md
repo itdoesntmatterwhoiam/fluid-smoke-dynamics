@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.1.7
+
+- Fixed: after a long burnout in a closed place, smoke could multiply next to walls until it filled the place as a solid block. This came in with 4.1.6.
+
 ## 4.1.6
 
 Switches
