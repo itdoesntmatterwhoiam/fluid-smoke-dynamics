@@ -11,8 +11,8 @@ Real smoke, simulated in 3D, when you drift or do a burnout:
   the arch;
 - your car, other cars, people and loose objects push the smoke and leave wakes;
 - a trail stays on the road and fades away;
-- light goes through it: bright where the sun or a lamp hits it, darker behind,
-  with a shadow on the road, walls and cars;
+- light goes through it: bright where a lamp hits it, darker behind, with a
+  shadow on the road, walls and cars;
 - smoke in the shade of a house or a car stays dark;
 - the mod adds no lights of its own: in the dark the smoke is dark;
 - a light haze stays in the air after a burnout session;
@@ -63,13 +63,17 @@ UNINSTALL: UNINSTALL.bat (or delete "Fluid Smoke Dynamics.*" and
 
 SETTINGS
 --------
-"Smoke Preset", at the top of the Simple page, sets the look:
+Presets, at the top of the Simple page, set the look. Tire Smoke, Dirt Dust (with
+gravel and grass), Sand Dust and Snow each have their own, and changing one never
+changes the others. "All Presets" sets all four at once and shows "Mixed" when
+they differ.
 - Realistic: the default, the same as "Restore Defaults".
 - Strauss Zelnick: big, soft smoke that rises high and thins out slowly.
-- OLD: close to version 2.3. Only your own car smokes, on every kind of ground,
-  with one light for all smoke and no dust, haze or hot tracks.
+- OLD: the look of version 2.3. It turns no feature off.
+The ground presets set the shape, amount and thickness of the dust. Its color always
+comes from the ground; "Ground Color in Smoke" sets how strongly.
 - Own Settings: your own sliders.
-A preset fills in the sliders. Change one and it becomes Own Settings. Your own
+A preset fills in the sliders. Change one and that preset becomes Own Settings. Your own
 values are kept and come back when you choose Own Settings, also after a restart.
 "Bring Back Earlier Own Settings" returns the ones that a slider changed inside a
 preset, or "Restore Defaults", replaced. Presets change only the look, not on/off,
@@ -93,16 +97,19 @@ Open the VISE menu and go to Extensions & Custom Menus:
   Medium height, it is a mix of both.
   "Tire Heat": tires smoke by how hot they really get. Off: only by time.
   "Other Vehicles' Smoke Amount": their tire smoke compared with yours.
-  Under "Realism" three effects have a switch. They are not perfect yet, so they
-  are off by default and in every preset, and "MAX Realism" leaves them alone:
-  "Flashlight and Headlight Beams", with "Beam Strength" below it.
-  "Sun Shafts (God Rays)", with "Sun Shaft Strength" below it.
-  "World Shade in Smoke": carries every shadow on the road up into the smoke. Off,
-  the smoke gets smooth light, still darker under roofs and beside houses.
+  "Sun Shaft Fade": seconds until a sun shaft or a shade in the smoke has faded in
+  or out. Higher is calmer. 0 is instant.
+  "Lamps From The Game" (off by default, it can flicker): at night headlights, street lamps and other lamps light
+  the smoke, with the place, direction, color and strength they have in the game.
+  Headlights and flashlights show no beam yet, only the light that comes back
+  from the road and walls.
   "Fine Smoke Close to the Car": smoke around your car on cells half the size. Costs
   GPU time only while your tires smoke.
   "Other Vehicles' Dust Amount": dust of other cars on loose ground. 1 is as much as yours.
   "Smoke Color Temperature": -1 cool, 1 warm. 0 is neutral: only the light of the game colors it.
+  "Find Walls and Ceilings": off, smoke acts as if you are in the open, goes
+  through walls and does not collect in garages. Then "Smoke Hits Walls" does
+  nothing, and in rain the road under a bridge or roof counts as wet.
   "Smoke Hits Walls": smoke piles up at walls, pillars and barriers, slides along
   them and spreads under ceilings. "Show Ceilings" (Advanced) draws what was found.
   "Measured Car Shape" (Advanced): learns the real shape of your car while it stands.
@@ -123,7 +130,11 @@ Open the VISE menu and go to Extensions & Custom Menus:
   first, up to about 65 m away. 0 is only your own.
   "Dust": amount, density and linger (how long it hangs in the air) for dirt,
   sand, gravel and grass, each on its own.
-  "Dust Weight": how much the kind of ground decides how dust moves.
+  "Dust Weight": how much the kind of ground decides how dust moves. Sand has its
+  own: "Sand Dust Weight". "Sand Color in Dust": how strongly sand colors its dust.
+  "Snow": the spray that tires throw up on snow and ice, and only there. Amount,
+  thickness and linger. It is white, heavy and falls back quickly.
+  Sliders for the whole cloud, such as Opacity, also act on dust and snow.
   "Dust From Paved Roads": faint dust from dry asphalt and the like. 0 is none.
   "Color From Tire Tracks": the color of dust is measured right behind each tire.
   It never applies to tire smoke from hard roads. "Brown Dirt Under Grass": the
@@ -170,8 +181,7 @@ SLOWER GRAPHICS CARD? On the Simple page, under Performance:
   "View Distance": how far away smoke is drawn, in meters.
   "Light Ray Length": how far light is followed through the smoke, in meters.
   "Light Ray Detail": how finely light is followed.
-- Still too slow: lower "Pressure Steps" on the Advanced page, or turn off
-  "Use Game Lighting".
+- Still too slow: lower "Pressure Steps" on the Advanced page.
 
 LIMITS
 ------
@@ -180,14 +190,10 @@ LIMITS
   The mod's journal in the plugins folder then says "wheel spin is measured".
   Until then burnouts smoke at the rear tires. A new version of the game may need
   a new version of this mod for it.
-The smoke is not part of the game's own ray tracing. It reads the result of it
-(sun, sky, lamps, shadows, bounced light) from the surfaces on screen. Light from
-things off screen is only remembered for a while, and the sun's path is
-approximate. Shadows in the smoke come from the road that is on screen.
-Headlight beams are guessed from the light on the road. They can be wrong or come
-late, and near a car with underglow far too bright.
-The mod only estimates where the sun stands and what blocks it. Sun shafts and
-World Shade can therefore be wrong or change when the camera turns.
+The smoke is not part of the game's own ray tracing. Lamps come from the game. The
+light of the sky and of everything around the smoke is taken from the surfaces on
+screen; what is off screen is only remembered for a while.
+The sun and moon do not light the smoke directly at dusk and in dark places yet.
 Some ceilings and walls are still missed.
 This version was made and tested for Vodka. It has not been tried in LMB yet.
 How hard a tire spins is measured when the game reports it, else estimated.
@@ -202,7 +208,7 @@ Look in the mod's log file, beside the plugin in bin\plugins:
 - "ground lookup works" = smoke follows the kind of ground; "every ground counts
   as asphalt" = the game did not answer;
 - "people stir the smoke", "objects stir the smoke" = they were found;
-- "headlights are on", "a flashlight is on" = that lamp lights the smoke;
+- "the game's own lights are read" = lamps light the smoke;
 - "color banding removal on" = dark smoke is smoothed after DLSS;
 - "no camera in the DLSS call" = turn on Ray Reconstruction;
 - "DLSS never found" = DLSS is off or the card is not NVIDIA.
