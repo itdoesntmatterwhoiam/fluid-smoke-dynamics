@@ -25,7 +25,7 @@ static V bone(float heading, double turned, float camber) // angles of a wheel a
 }
 static const float X[4] = {-.78f, .78f, -.78f, .78f}, Y[4] = {1.35f, 1.35f, -1.35f, -1.35f};
 #ifdef OLD_WHEELS
-struct OldTire { smoke_old::TireHeat h; float time = 0, out = 0; // as in renderer.hpp of 4.1.4, line 146 on, dry asphalt
+struct OldTire { smoke_old::TireHeat h; float time = 0, out = 0; // as in rendu.hpp of 4.1.4, line 146 on, dry asphalt
     void step(float g, float spin, float scuff, float rub, float speed, float dt) {
         dt = std::min(dt, .05f); if (scuff > g) g = scuff, spin = std::max(spin, rub);
         h.step(g > .02f ? spin * g : 0, 1, speed, 0, 1.8f, dt); const float q = h.smoke_old(), to = g > .02f ? g * std::pow(q, 1.25f) * smoke_old::TireHeat::amount(spin) : 0;

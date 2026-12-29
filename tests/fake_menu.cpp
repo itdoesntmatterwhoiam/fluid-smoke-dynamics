@@ -46,4 +46,16 @@ OUT_ int push_all(const char* page, int high)
         else if (i.kind == vise_menu::ExtItemKind::List) n += set_row(page, i.label.c_str(), high ? float(i.options.size() - 1) : 0);
     return n;
 }
+// Every row of a page as the player sees it, for a picture: kind, label, value, lowest, highest.
+OUT_ void save_rows(const char* page, const char* file)
+{
+    FILE* f = nullptr;
+    if (fopen_s(&f, file, "w")) return;
+    for (auto& i : vise_menu::global_plugin_menu_registry().snapshot_items(page)) {
+        if (i.kind == vise_menu::ExtItemKind::Float) fprintf(f, "slider\t%s\t%g\t%g\t%g\n", i.label.c_str(), i.float_value, i.float_min, i.float_max);
+        else if (i.kind == vise_menu::ExtItemKind::List) fprintf(f, "list\t%s\t%s\n", i.label.c_str(), size_t(i.int_value) < i.options.size() ? i.options[i.int_value].c_str() : "?");
+        else fprintf(f, "%s\t%s\t%d\n", i.kind == vise_menu::ExtItemKind::Header ? "header" : i.kind == vise_menu::ExtItemKind::Toggle ? "toggle" : "other", i.label.c_str(), int(i.toggle_state));
+    }
+    fclose(f);
+}
 OUT_ void forget_all() { vise_menu::global_plugin_menu_registry().clear(); }

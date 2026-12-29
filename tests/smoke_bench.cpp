@@ -29,23 +29,23 @@ int main(int ac,char**av){
  Engine mo;if(!mo.init(dev.Get())){printf("FAILED init %s\n",mo.error_text.c_str());return 1;}
  if(auto*e=getenv("SETTINGS")){std::stringstream i;for(const char*p=e;*p;p++)i<<(*p==','?'\n':*p);Conf k=effective(parse_ini(i));mo.reg=k.r;mo.opt=k.o;mo.iter=UINT(k.iter);} // SETTINGS=Key=value,Key=value
  bool night_=mode=="nuit";float brightness=night_?.02f:1.f;const V base{6200,-3100,12}; // far from the origin, as in the game
- V p=base;float cap=0;const float dt=1/60.f;double som=0,mx=0;int nb=0;int total=mode=="burn"||mode=="pneu"?300:420;
+ V p=base;float cap=0;const float dt=1/60.f;double total_ms=0,mx=0;int nb=0;int total=mode=="burn"||mode=="tire"?300:420;
  Scene s;s.is_valid=true;s.others.resize(1);
  auto clamp01=[](float x){return std::clamp(x,0.f,1.f);};
  for(int n=0;n<total;n++){float tt=n*dt;V speed_;float angle=0,g=0;
-  if(mode=="burn"||mode=="pneu"){speed_={0,0,0};g=1;cap=0;}
-  else if(mode=="rond"||mode=="glisse"){float R=6.5f,v=7.5f;cap=tt*v/R;speed_={-std::sin(cap)*v,std::cos(cap)*v,0};angle=.7f;g=tt<6.f?1.f:0.f;}
+  if(mode=="burn"||mode=="tire"){speed_={0,0,0};g=1;cap=0;}
+  else if(mode=="circle"||mode=="slide"){float R=6.5f,v=7.5f;cap=tt*v/R;speed_={-std::sin(cap)*v,std::cos(cap)*v,0};angle=.7f;g=tt<6.f?1.f:0.f;}
   else if(mode=="droit"){speed_={0,18,0};}
   else{float R=22,v=13;cap=tt*v/R;speed_={-std::sin(cap)*v,std::cos(cap)*v,0};angle=.62f;g=tt<5.f?1.f:0.f;}
   p=p+speed_*dt;float a=cap+angle;V av{-std::sin(a),std::cos(a),0},dr{std::cos(a),std::sin(a),0};
   s.dt=dt;s.ground_=base.z;s.own_car={{p.x,p.y,base.z+.75f},dr,av,speed_,.86f,2.15f,.5f};float wx[4]={-.8f,.8f,-.8f,.8f},wy[4]={1.35f,1.35f,-1.35f,-1.35f};
   for(int k=0;k<4;k++){V w=p+dr*wx[k]+av*wy[k];s.wheel_[k]={w.x,w.y,base.z+.22f};s.slide_[k]=k>1?g:0;}
-  Vehicle&o=s.others[0];float tr=mode=="trafic"?(tt-3.2f)*14:1000;V od{0,1,0};o={{base.x-6,base.y+tr+10,base.z+.75f},{1,0,0},od,od*14.f,.95f,2.3f,.65f};
-  if(mode=="rond"||mode=="glisse")o={{base.x-6.5f,base.y,base.z+.75f},{0,-1,0},{1,0,0},{0,0,0},.95f,2.3f,.65f}; // parked car in the middle of the circle
-  Camera cam;V vise=p+av*-2.5f+V{0,0,.8f},dcam=mode=="burn"?V{-.8f,-.6f,0}:av*-.75f+dr*-.65f;cam.pos=p+dcam*(mode=="burn"?9.f:12.f);cam.pos.z=base.z+3.4f;if(mode=="glisse"){V g=s.wheel_[2],h=s.wheel_[3];bool dr2=getenv("DROITE")!=nullptr;V w2=dr2?h:g;vise=w2+V{0,0,.2f};cam.pos=w2+dr*(dr2?2.6f:-2.6f)+av*-2.2f+V{0,0,3.2f};}
-  if(mode=="rond"){vise=base+V{-6.5f,1,.5f};cam.pos=base+V{-6.5f,-14,6.f};}if(mode=="pneu"){vise=p+V{-.6f,-1.6f,.45f};cam.pos=p+(getenv("BIAIS")?V{-2.6f,-4.2f,1.0f}:V{-3.9f,-1.5f,.8f});}if(mode=="trafic"){vise=base+V{-6,8,1};cam.pos=base+V{8,-3,4};}
+  Vehicle&o=s.others[0];float tr=mode=="traffic"?(tt-3.2f)*14:1000;V od{0,1,0};o={{base.x-6,base.y+tr+10,base.z+.75f},{1,0,0},od,od*14.f,.95f,2.3f,.65f};
+  if(mode=="circle"||mode=="slide")o={{base.x-6.5f,base.y,base.z+.75f},{0,-1,0},{1,0,0},{0,0,0},.95f,2.3f,.65f}; // parked car in the middle of the circle
+  Camera cam;V vise=p+av*-2.5f+V{0,0,.8f},dcam=mode=="burn"?V{-.8f,-.6f,0}:av*-.75f+dr*-.65f;cam.pos=p+dcam*(mode=="burn"?9.f:12.f);cam.pos.z=base.z+3.4f;if(mode=="slide"){V g=s.wheel_[2],h=s.wheel_[3];bool dr2=getenv("DROITE")!=nullptr;V w2=dr2?h:g;vise=w2+V{0,0,.2f};cam.pos=w2+dr*(dr2?2.6f:-2.6f)+av*-2.2f+V{0,0,3.2f};}
+  if(mode=="circle"){vise=base+V{-6.5f,1,.5f};cam.pos=base+V{-6.5f,-14,6.f};}if(mode=="tire"){vise=p+V{-.6f,-1.6f,.45f};cam.pos=p+(getenv("ANGLED")?V{-2.6f,-4.2f,1.0f}:V{-3.9f,-1.5f,.8f});}if(mode=="traffic"){vise=base+V{-6,8,1};cam.pos=base+V{8,-3,4};}
   V f=vise-cam.pos;f=f*(1/len(f));cam.forward=f;cam.rightward=cross(f,V{0,0,1});cam.rightward=cam.rightward*(1/len(cam.rightward));cam.upper=cross(cam.rightward,f);cam.py=1/std::tan(.42f);cam.px=cam.py*H/W;float ne=.1f,fa2=5000;cam.b=-ne/(fa2-ne);cam.a=ne*fa2/(fa2-ne);
-  bool img=(n%60==59)||n==0||n==29||n==89||(mode=="pneu"&&n>=119&&n<=140&&n%7==0)||(mode=="glisse"&&n>=150&&n<=300&&n%50==0);
+  bool img=(n%60==59)||n==0||n==29||n==89||(mode=="tire"&&n>=119&&n<=140&&n%7==0)||(mode=="slide"&&n>=150&&n<=300&&n%50==0);
   if(img||true){ // computed picture (road + boxes)
    if(img)for(int y=0;y<H;y++){auto*pc_=(uint16_t*)(um+size_t(y)*pc);auto*pz=(float*)(um+size_t(pc)*H+size_t(y)*pd);for(int x=0;x<W;x++){float ux=((x+.5f)/W-.5f)/(.5f*cam.px),uy=(.5f-(y+.5f)/H)/(.5f*cam.py);V r=f+cam.rightward*ux+cam.upper*uy;
     float z=1e9f;V c{.35f*brightness,.5f*brightness,.8f*brightness};if(r.z<0){float tz=(base.z-cam.pos.z)/r.z;if(tz<900){z=tz;V w=cam.pos+r*tz;float da=std::fmod(std::abs(w.y),6.f)<3&&std::abs(w.x-base.x+3)<.08f?.6f:.13f;da*=.93f+.07f*std::sin(w.x*9)*std::sin(w.y*7);c={da*brightness,da*brightness,da*1.03f*brightness};}}
@@ -59,9 +59,9 @@ int main(int ac,char**av){
   bool vis=mo.prepare(s,cam,W,H,afterDlss?DXGI_FORMAT_UNKNOWN:CF);ID3D12Resource*re=nullptr;
   if(vis){l->EndQuery(qh.Get(),D3D12_QUERY_TYPE_TIMESTAMP,0);if(afterDlss)mo.after_dlss(l.Get(),col.Get(),dep.Get(),out.Get(),true);else re=mo.forward(l.Get(),col.Get(),dep.Get(),true);l->EndQuery(qh.Get(),D3D12_QUERY_TYPE_TIMESTAMP,1);l->ResolveQueryData(qh.Get(),D3D12_QUERY_TYPE_TIMESTAMP,0,2,qr.Get(),0);}
   if(img&&re){D3D12_RESOURCE_BARRIER b{};b.Transition={re,0xffffffff,D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,D3D12_RESOURCE_STATE_COPY_SOURCE};l->ResourceBarrier(1,&b);D3D12_TEXTURE_COPY_LOCATION a1{rb.Get(),D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT},b1{re,D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX};a1.PlacedFootprint={0,{CF,(UINT)W,(UINT)H,1,pc}};l->CopyTextureRegion(&a1,0,0,0,&b1,nullptr);std::swap(b.Transition.StateBefore,b.Transition.StateAfter);l->ResourceBarrier(1,&b);}
-  run();if(vis){UINT64*ts;qr->Map(0,nullptr,(void**)&ts);double ms=(ts[1]-ts[0])*1000./fr;qr->Unmap(0,nullptr);if(n>30){som+=ms;nb++;mx=std::max(mx,ms);}}
+  run();if(vis){UINT64*ts;qr->Map(0,nullptr,(void**)&ts);double ms=(ts[1]-ts[0])*1000./fr;qr->Unmap(0,nullptr);if(n>30){total_ms+=ms;nb++;mx=std::max(mx,ms);}}
   if(img){if(!re){printf("frame %d: no smoke (engine asleep)\n",n);continue;}uint16_t*r;rb->Map(0,nullptr,(void**)&r);char game_hash[128];snprintf(game_hash,128,"%s_%03d.ppm",mode.c_str(),n);std::ofstream o2(game_hash,std::ios::binary);o2<<"P6\n"<<W<<" "<<H<<"\n255\n";std::vector<uint8_t> li(W*3);bool nan=false;
    for(int y=0;y<H;y++){auto*q2=(uint16_t*)((uint8_t*)r+size_t(y)*pc);for(int x=0;x<W;x++)for(int k=0;k<3;k++){uint16_t hh=q2[x*4+k];if((hh&0x7c00)==0x7c00)nan=true;float v=unhalf(hh)/brightness*1.1f;v=v/(1+v*.45f);li[x*3+k]=uint8_t(255*std::pow(clamp01(v),1/2.2f));}o2.write((char*)li.data(),li.size());}rb->Unmap(0,nullptr);printf("frame %d%s\n",n,nan?" INVALID VALUE":"");}}
- if(nb)printf("%s %dx%d : GPU %.2f ms on average, %.2f at worst\n",mode.c_str(),W,H,som/nb,mx);
+ if(nb)printf("%s %dx%d : GPU %.2f ms on average, %.2f at worst\n",mode.c_str(),W,H,total_ms/nb,mx);
  ComPtr<ID3D12InfoQueue> iq;if(SUCCEEDED(dev.As(&iq))){UINT64 n=iq->GetNumStoredMessages();int e=0;for(UINT64 i=0;i<n;i++){SIZE_T sz=0;iq->GetMessage(i,nullptr,&sz);std::vector<char> b(sz);auto*m=(D3D12_MESSAGE*)b.data();iq->GetMessage(i,m,&sz);if(m->Severity<=D3D12_MESSAGE_SEVERITY_WARNING){if(e++<8)printf("D3D12: %s\n",m->pDescription);}}printf("debug layer: %d complaint(s)\n",e);}
 }
