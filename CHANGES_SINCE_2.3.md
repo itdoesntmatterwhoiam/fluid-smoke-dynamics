@@ -1,29 +1,28 @@
 # What changed since the original 2.3
 
-Fluid Smoke Dynamics is based on Volumetric Drift Smoke 2.3 by robin00795. The core is theirs: the 3D smoke simulation, the connection to DLSS, hiding the game's own tire smoke, and the smoke flowing around cars. This page compares 2.3 with 4.1.7 directly. Things added and later removed between the two are left out. The version-by-version history is in [CHANGELOG.md](CHANGELOG.md).
+Fluid Smoke Dynamics is based on Volumetric Drift Smoke 2.3 by robin00795. The core is theirs: the 3D smoke simulation, the connection to DLSS, hiding the game's own tire smoke, and the smoke flowing around cars. This page compares 2.3 with 4.1.14 directly. Things added and later removed between the two are left out. The version-by-version history is in [CHANGELOG.md](CHANGELOG.md).
 
 ## At a glance
 
-| | Original 2.3 | Fluid Smoke Dynamics 4.1.7 |
+| | Original 2.3 | Fluid Smoke Dynamics 4.1.14 |
 |---|---|---|
 | Language | French | English (French settings files still work) |
-| Settings | 36, in a text file | 143, in the VISE menu and in the file |
-| Light on the smoke | One average color for the whole cloud | Follows the light from the sun, sky, flashlights, headlights and underglow through the smoke |
+| Settings | 36, in a text file | 142, in the VISE menu and in the file |
+| Light on the smoke | One average color for the whole cloud | Follows the game's own sun and moon, the sky and underglow through the smoke |
 | Shadows | Inside the smoke, from one fixed direction | Inside the smoke and on the road, walls and cars, from the real light direction |
 | Height | One | Low, Medium, High, Uncapped |
 | Ground | Same smoke everywhere | Depends on the surface, rain and snow |
 | Older smoke | 50 cm layers, up to 10 m high | 25 cm layers near the road, up to 44 m high |
-| GPU time in a long burnout, RTX 4090 at 1080p | 2.7 ms | About 9.7 ms (measured separately, so a rough comparison) |
+| GPU time in a long burnout, RTX 4090 at 1080p | 2.7 ms | About 9.7 ms in an earlier 4.1 version (measured separately, so a rough comparison) |
 
 ## Light and shadows
 - Light passes through the smoke: bright on the side it hits, darker behind, glowing when the light is behind thin smoke.
-- The light comes from what the game shows on the surfaces around the smoke. The sun's direction is worked out from the shadows on screen.
-- Flashlights and headlights that are switched on light the smoke. Headlights keep their real color and fade out softly up to 80 m. Broken lamps give no light.
+- The sun and moon come from the game itself: direction, color, strength and shade. All other light comes from what the game shows on the surfaces around the smoke.
+- Lamps From The Game: headlights, street lamps and other lamps light the smoke, from the list the game itself keeps. Experimental and off by default, because it can flicker.
 - Underglow lights the smoke under your car and the nearest other one, in its real color. The body and wheels cast shadows in it, and Underglow Shadow sets how dark they are.
 - The smoke casts a shadow on the road, walls and cars.
-- Smoke in the shade of a house or a car stays dark.
-- Sun Shafts (God Rays): the shadow of a post or tree can cut a dark shaft through the smoke. World Shade in Smoke carries the shadows on the road up into the smoke. Both are off by default, because the mod can get the direction of the sun wrong.
-- Flashlight and Headlight Beams have their own switch and are off by default, because they are not perfect yet.
+- Smoke in the shade of a house, a tree or a car stays dark. The edges of the shade get softer with distance.
+- Sun shafts and shades fade in and out instead of jumping. Sun Shaft Fade sets how fast.
 - Thick smoke has a limit to how bright it gets, so it never glows white by itself.
 - The Shadows slider controls the smoke's shadows, on itself and on the world.
 - Smoke takes the light of the spot it is in. In complete darkness it is black.
@@ -61,10 +60,14 @@ Fluid Smoke Dynamics is based on Volumetric Drift Smoke 2.3 by robin00795. The c
 ## Ground and weather
 - Asphalt, concrete, stone, metal, wood, dirt, mud, sand, gravel, grass and snow each have their own amount.
 - Driving on dirt, sand and gravel raises dust, also without a burnout. Its color is measured from the ground under each tire.
+- Tires throw up snow on snow and ice. It is white, heavy and falls back quickly, with its own amount, thickness and linger.
 - Dirt dust floats, sand settles, and gravel dust drops fast. Each has its own amount, density and linger settings.
 - Wet ground makes no smoke, and rain turns loose ground to mud. You can switch smoke on wet ground back on.
 
 ## Menu and settings
+- A preset each for tire smoke, dirt dust, sand dust and snow. Changing one never changes the others.
+- Find Walls and Ceilings can be turned off.
+- Turning the mod off and on clears all smoke.
 - Two pages in the VISE menu, Simple and Advanced. Changes are saved by themselves.
 - Restore Defaults on each page, and a MAX Realism switch that gives your own values back when turned off.
 - Values that were fixed in the code can now be changed.
@@ -78,8 +81,8 @@ Fluid Smoke Dynamics is based on Volumetric Drift Smoke 2.3 by robin00795. The c
 
 ## Worth knowing
 - It is heavier than 2.3. If you want speed first, the original is the better choice.
-- Light from things off screen is only remembered for a while, and the sun's path is approximate.
-- The beam of a headlight has the same shape for every car, so matrix lights don't show their pattern in the smoke.
-- Under a roof, the direction of the sun can be wrong. Smoke in the roof's shade is then lit like smoke in the sun.
+- Light from things off screen is only remembered for a while.
+- At dusk, at dawn and in dark places, the sun and moon do not light the smoke directly yet.
+- Headlights and flashlights show no beam in the smoke for now.
 - Built on and for Vodka. Not tested on LMB, but it should work.
 - It still needs an NVIDIA RTX card with DLSS and Ray Reconstruction on.

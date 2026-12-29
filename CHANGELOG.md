@@ -1,5 +1,59 @@
 # Changelog
 
+## 4.1.14
+
+- Presets for dirt, sand and snow set only shape, amount and thickness. They no longer touch "Ground Color in Smoke", "Sand Color in Dust" or "Brown Dirt Under Grass": the color always comes from the ground.
+- The tire smoke preset no longer sets tire smoke on dirt, mud, sand, gravel, grass and snow. OLD put white smoke there that hid the dust.
+- Fixed: when the game reported snow, dust was white on every ground (since 4.1.12). Where the ground behind the tire is bare earth, the dust now takes its color.
+
+## 4.1.13
+
+- "Lamps From The Game" is off by default and marked EXPERIMENTAL: it makes the smoke flicker at night.
+- New: "Sun Shaft Fade". Sun shafts and shades in the smoke fade in and out instead of jumping. Turning the camera does not make them lag.
+- Fixed: with a low sun the sunlight in the smoke dropped out and came back whenever the game's light data could not be read for a moment, or the shadow image was in doubt for a few pictures. Such gaps are bridged, and what is left fades.
+
+## 4.1.12
+
+- New: a preset each for Tire Smoke, Dirt Dust, Sand Dust and Snow. Changing one never changes the others. "All Presets" sets all four at once and shows "Mixed" when they differ.
+- New: tires throw up snow on snow and ice, and only there. It is white, heavy and falls back quickly, in the same light as the smoke. It has its own amount, thickness and linger.
+- New: "Sand Dust Weight" and "Sand Color in Dust". Sand shared these with dirt before.
+- The OLD preset only changes the look now. It no longer turns features off.
+- Descriptions now say which settings are EXPENSIVE (they cost the most GPU time) and which are EXPERIMENTAL (they hardly change the smoke).
+- Your settings stay as they are when you update.
+
+## 4.1.11
+
+- Fixed: at night, while standing still in front of lamps, walls and ceilings of the game could flash in color for a single picture. An old recorder for lamp light switched on a debug drawing by mistake, up to 24 times a game. The recorder is gone, and with it the files "Fluid Smoke Dynamics Beam".
+- Code nothing uses any more is removed.
+
+## 4.1.10
+
+- Fixed: lamps and lamp shadows flickered at night. How bright the game's lamps look in the picture is measured on the road, and every passing car upset that measurement, for all lamps at once. Now it is measured only under fixed lamps, away from car light and shadows, over several seconds.
+- Fixed: headlights flashed in the smoke as a wide glow the game does not have, whenever a car dropped out of one of the game's two lists of lamps. A lamp now keeps the beam the game gave it. A lamp on a moving car that the game has not described gives no light.
+- Fixed: a car's headlights coming or going changed the strength of the street lamps in the smoke.
+
+## 4.1.9
+
+- Fixed: smoke flickered at night when cars drove by. The game's list still holds the headlights of a driving car at up to ten places where the car no longer is, and each of them lit the smoke and pushed street lamps out. Now only the place where the car really is counts.
+- Fixed: sun and moon, and with them the shadows in the smoke, were nearly always missing. The mod checks whether the game's shadow image fits the picture, and with a low sun it threw the right image away.
+- The game's sun and moon are read far more reliably while time passes.
+
+## 4.1.8
+
+- Lights of driving cars no longer flicker in the smoke, count twice or trail behind the car.
+- Sun and moon no longer blink in the smoke when a reading fails for a moment.
+- Headlights and flashlights have no beam in the smoke for now: the game's list does not say what their beam looks like, and none is made up. What they light on the road and on walls still shines on the smoke.
+- The sun and the moon light the smoke now, with a switch and a strength on the Simple page under Realism. Direction, color, strength and shade come from the game itself: smoke is bright in the sun, glows with the sun behind it and is dark in the shade of houses, trees and cars. The edges of a shade get softer with distance, as with the real sun.
+- Smoke throws its shadow away from the sun, not only straight down.
+- If the game does not give this light, or it is not known yet how strong it is in the picture (dusk, dark places), the smoke gets no direct sun or moon. Nothing is guessed. The log notes the brightness there.
+- Switching the mod off and on throws away all smoke, haze and measured light, so nothing broken can stay.
+- New light at night, Lamps From The Game: headlights, street lamps and other lights come from the list the game itself keeps. Their light fades on its way through the smoke, looks different from each side, and is blocked by cars, people, walls and ceilings.
+- The old, guessed light is gone: the guessed sun with Sun Shafts and World Shade in Smoke, and the guessed Flashlight and Headlight Beams. Their settings are gone from the menu, and so are Use Game Lighting, Scene Light, Scene Color and the light direction. Settings files of older versions still work.
+- New switch, Find Walls and Ceilings, on the Simple page above Smoke Hits Walls. Off: nothing is looked for, everything found is forgotten, and smoke acts as if you are in the open. Presets and MAX Realism leave it alone.
+- Fixed: after a long burnout in a closed place, smoke could multiply next to walls until it filled the place as a solid block. This came in with 4.1.6.
+- Smoke you leave behind stays where it is until it fades. Before, it was cut off about 80 m behind you.
+- The light and dark sides of the billows come from the smoke that is really in the way of the light. Before, a part of them was painted on. By day the smoke looks softer until the sun is in.
+
 ## 4.1.7
 
 - Fixed: after a long burnout in a closed place, smoke could multiply next to walls until it filled the place as a solid block. This came in with 4.1.6.

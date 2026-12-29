@@ -42,20 +42,20 @@ unmask("${VISE_ROOT}/plugins/vise-menu/src" "${CMAKE_BINARY_DIR}/menu") # test o
 file(GLOB KITS "C:/Program Files (x86)/Windows Kits/10/bin/10.*/x64")
 list(SORT KITS COMPARE NATURAL ORDER DESCENDING)
 find_program(DXC dxc PATHS ${KITS} NO_DEFAULT_PATH REQUIRED)
-set(PASSES Advect Curl Confine Diverge Clear1 Jacobi Project Predict Transport TrailStep OccTrail OccFine Noise Light Ambient MarchCS Compose ComposeOut Irr MarchFx Lit SunFit Shadow Deband HazeStep LightT SunMap BeamFit BeamVol Cast HotMap WallMap LightN CarSee CarTop CarHull CarDist)
+set(PASSES Advect Curl Confine Diverge Clear1 Jacobi Project Predict Transport TrailStep OccTrail OccFine Noise Light Ambient MarchCS Compose ComposeOut Irr MarchFx Lit Deband HazeStep LightT GlowMeasure GlowVol RealFit RealVol Cast HotMap WallMap LightN CarSee CarTop CarHull CarDist SunFit SunFade)
 # The fluid passes once more, for the small box around the car.
 set(NEAR_PASSES Advect Curl Confine Diverge Clear1 Jacobi Project Predict Transport Guide GaugeV GaugeM)
 set(GEN "${CMAKE_BINARY_DIR}/shaders")
 file(MAKE_DIRECTORY "${GEN}")
 set(ALL_INCLUDES "")
 foreach(P ${PASSES})
-    add_custom_command(OUTPUT "${GEN}/${P}.h" DEPENDS src/smoke.hlsl VERBATIM
+    add_custom_command(OUTPUT "${GEN}/${P}.h" DEPENDS src/smoke.hlsl src/lamps.hlsl src/sun.hlsl VERBATIM
         COMMAND "${DXC}" -nologo -T cs_6_0 -O3 -E ${P} -Fh "${GEN}/${P}.h" -Vn g_${P} "${CMAKE_CURRENT_SOURCE_DIR}/src/smoke.hlsl")
     list(APPEND HEADERS "${GEN}/${P}.h")
     string(APPEND ALL_INCLUDES "#include \"${P}.h\"\n")
 endforeach()
 foreach(P ${NEAR_PASSES})
-    add_custom_command(OUTPUT "${GEN}/Near${P}.h" DEPENDS src/smoke.hlsl VERBATIM
+    add_custom_command(OUTPUT "${GEN}/Near${P}.h" DEPENDS src/smoke.hlsl src/lamps.hlsl src/sun.hlsl VERBATIM
         COMMAND "${DXC}" -nologo -T cs_6_0 -O3 -D NEAR=1 -E ${P} -Fh "${GEN}/Near${P}.h" -Vn g_Near${P} "${CMAKE_CURRENT_SOURCE_DIR}/src/smoke.hlsl")
     list(APPEND HEADERS "${GEN}/Near${P}.h")
     string(APPEND ALL_INCLUDES "#include \"Near${P}.h\"\n")
@@ -126,6 +126,10 @@ add_executable(tires_test tests/tires_test.cpp)
 add_executable(flicker_test tests/flicker_test.cpp)
 add_test(NAME tires COMMAND tires_test)
 add_test(NAME flicker COMMAND flicker_test)
+# How much each kind of ground smokes, and where snow sprays.
+add_executable(ground_test tests/ground_test.cpp)
+target_compile_options(ground_test PRIVATE /EHsc)
+add_test(NAME ground COMMAND ground_test)
 set(MODES table detour)
 if(ORIGINAL_ASI)
     list(APPEND MODES original)
@@ -166,3 +170,50 @@ target_include_directories(presets_test PRIVATE src)
 add_test(NAME presets COMMAND presets_test "${CMAKE_CURRENT_SOURCE_DIR}/presets" "${CMAKE_CURRENT_SOURCE_DIR}/package/recommended/Fluid Smoke Dynamics.ini")
 # Writes the settings in the package: those of Realistic.
 add_custom_target(recommended_settings COMMAND presets_test write "${CMAKE_CURRENT_SOURCE_DIR}/package/recommended/Fluid Smoke Dynamics.ini" VERBATIM)
+
+add_executable(real_lights_test tests/real_lights_test.cpp)
+target_compile_options(real_lights_test PRIVATE /EHsc)
+target_include_directories(real_lights_test PRIVATE src)
+target_link_libraries(real_lights_test PRIVATE psapi)
+add_test(NAME real_lights COMMAND real_lights_test)
+
+# The same on both lists as they were in the game while cars drove by (cut out of the drive of 2026-12-25 with tests/cut_cars.py).
+add_executable(recorded_lights tests/recorded_lights.cpp)
+target_compile_options(recorded_lights PRIVATE /EHsc)
+target_include_directories(recorded_lights PRIVATE src)
+target_link_libraries(recorded_lights PRIVATE psapi)
+# The recordings are not included here: without them these tests are left out.
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../light_recorder_4/cars0.bin")
+foreach(N 0 1 2)
+    add_test(NAME recorded_lights_${N} COMMAND recorded_lights "${CMAKE_CURRENT_SOURCE_DIR}/../light_recorder_4/cars${N}.bin")
+endforeach()
+endif()
+
+add_executable(sun_test tests/sun_test.cpp)
+target_compile_options(sun_test PRIVATE /EHsc)
+target_include_directories(sun_test PRIVATE src tests)
+target_link_libraries(sun_test PRIVATE d3d12 dxgi dxguid psapi)
+add_test(NAME sun COMMAND sun_test)
+
+# Once before each release, not with the other tests: cmake --build . --target release_check
+add_custom_target(release_check COMMAND light_bench day release 3600 480x270 house=garage release=1 check=1 every=2 stop=10 USES_TERMINAL VERBATIM)
+
+# By hand only: the shaders on pictures recorded in the game
+add_executable(replay EXCLUDE_FROM_ALL tests/replay.cpp)
+add_dependencies(replay shaders)
+target_compile_options(replay PRIVATE /EHsc)
+target_include_directories(replay PRIVATE src "${GEN}" "${SDK}")
+target_link_libraries(replay PRIVATE d3d12 dxgi dxguid psapi)
+# Night pictures from the game, shown to the finished shaders: does the strength of the lamps hold still?
+add_executable(recorded_night tests/recorded_night.cpp)
+add_dependencies(recorded_night shaders)
+target_compile_options(recorded_night PRIVATE /EHsc)
+target_include_directories(recorded_night PRIVATE src "${GEN}" "${SDK}")
+target_link_libraries(recorded_night PRIVATE d3d12 dxgi dxguid psapi)
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../light_recorder_4/night")
+foreach(N -9 6)
+    add_test(NAME recorded_night_${N} COMMAND recorded_night "${CMAKE_CURRENT_SOURCE_DIR}/../light_recorder_4/night" ${N} 1 2 3 4 5 6)
+endforeach()
+endif()
+# The check of the shadow images on the recorded pictures (light_recorder_6/real/replay_out.py writes them): cmake --build . --target replay_check
+add_custom_target(replay_check COMMAND replay p/view1.bin p/view3.bin p/view4.bin p/view5.bin p/view7.bin p/view9.bin WORKING_DIRECTORY "${CMAKE_BINARY_DIR}" USES_TERMINAL VERBATIM)
