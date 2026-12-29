@@ -52,7 +52,7 @@ fs::path ini;
 std::mutex mx; // guards looks, dirty, changed_at, reset, chosen, back, refill
 Looks looks; // the values of all sliders, and which preset they belong to
 bool dirty = false, back = false, refill = false;
-int chosen = -1;
+int chosen = -1, chosen_part = -1; // chosen_part: -1 for all of them
 ULONGLONG changed_at = 0;
 unsigned reset = 0;
 HANDLE stop_event = nullptr;
@@ -62,7 +62,10 @@ std::thread& worker = *new std::thread; // never destroyed: the game may exit wi
 fs::file_time_type seen{};
 const MenuExt* attached = nullptr;
 std::array<Handle, COUNT> rows{};
-Handle pages[PAGES]{}, preset_row = 0;
+Handle pages[PAGES]{}, all_row = 0, part_rows[PARTS]{};
+
+// Under mx.
+void apply_choice() { if (chosen_part < 0) looks.choose(chosen); else looks.choose(chosen, chosen_part); chosen = chosen_part = -1; }
 
 void store(void* user, float v)
 {
@@ -76,7 +79,8 @@ void store(void* user, float v)
 void VISE_CALL on_float(void* user, float v) { store(user, v); }
 void VISE_CALL on_toggle(void* user, int32_t v) { store(user, v ? 1.f : 0.f); }
 void VISE_CALL on_list(void* user, int32_t v) { store(user, float(v)); }
-void VISE_CALL on_preset(void*, int32_t v) { std::lock_guard g(mx); chosen = v; }
+void VISE_CALL on_all(void*, int32_t v) { std::lock_guard g(mx); chosen = v; chosen_part = -1; }
+void VISE_CALL on_part(void* user, int32_t v) { std::lock_guard g(mx); if (chosen >= 0) apply_choice(); chosen = v; chosen_part = int(size_t(user)); }
 void VISE_CALL on_back(void*) { std::lock_guard g(mx); back = true; }
 void VISE_CALL on_reset(void* user) { std::lock_guard g(mx); reset |= 1u << size_t(user); }
 
@@ -95,7 +99,7 @@ bool load()
     std::lock_guard g(mx);
     if (dirty) return false; // the player is moving a slider: that wins and is saved next
     looks = n;
-    dirty = before_3 || !text.starts_with(MARK) || text.find("SmokePreset") == text.npos; // write it out with every setting
+    dirty = before_3 || !text.starts_with(MARK) || text.find("SnowPreset") == text.npos; // write it out with every setting
     return true;
 }
 
@@ -156,9 +160,11 @@ struct Menu {
 void show(const MenuExt* e)
 {
     Values v;
-    int look;
-    { std::lock_guard g(mx); v = looks.now; look = looks.look; }
-    e->set_list_index(preset_row, look);
+    std::array<int, PARTS> look;
+    int all;
+    { std::lock_guard g(mx); v = looks.now; look = looks.look; all = looks.all(); }
+    e->set_list_index(all_row, all);
+    for (int p = 0; p < PARTS; p++) e->set_list_index(part_rows[p], look[p]);
     for (size_t i = 0; i < COUNT; i++)
         if (SETTINGS[i].flag) e->set_toggle_state(rows[i], v[i] > .5f);
         else if (SETTINGS[i].names) e->set_list_index(rows[i], int32_t(v[i]));
@@ -172,14 +178,18 @@ void attach(const MenuExt* e)
     static const char* const help[] = {"The main settings: look, realism, height, dispersion, quality, duration, gravity, speed, wind and performance.",
                                        "Fine tuning: emission, tires, air movement, detail, light and rendering."};
     Values v;
-    int look;
-    { std::lock_guard g(mx); v = looks.now; look = looks.look; }
+    std::array<int, PARTS> look;
+    int all;
+    { std::lock_guard g(mx); v = looks.now; look = looks.look; all = looks.all(); }
     bool ok = true;
     Handle h = 0;
     for (size_t p = 0; p < PAGES; p++) {
         pages[p] = 0;
         ok = ok && e->register_submenu(id[p], title[p], help[p], &pages[p]) == VISE_OK;
-        if (p == SIMPLE) ok = ok && e->register_list(id[p], LOOK_LABEL, LOOK_HELP, LOOK_NAMES, LOOKS, look, on_preset, nullptr, &preset_row) == VISE_OK;
+        if (p == SIMPLE) {
+            ok = ok && e->register_header(id[p], "Presets", &h) == VISE_OK && e->register_list(id[p], LOOK_LABEL, LOOK_HELP, LOOK_NAMES, LOOKS + 1, all, on_all, nullptr, &all_row) == VISE_OK;
+            for (int k = 0; k < PARTS; k++) ok = ok && e->register_list(id[p], PART_LABELS[k], PART_HELP[k], LOOK_NAMES, LOOKS, look[k], on_part, (void*)size_t(k), &part_rows[k]) == VISE_OK;
+        }
         const char* group = "";
         for (size_t i = 0; ok && i < COUNT; i++) {
             const Setting& s = SETTINGS[i];
@@ -205,10 +215,10 @@ void run()
         {
             std::lock_guard g(mx);
             if (reset || chosen >= 0 || back) {
-                if (chosen >= 0) looks.choose(chosen);
+                if (chosen >= 0) apply_choice();
                 if (reset) looks.restore(reset);
                 if (back) looks.bring_back();
-                reset = 0; chosen = -1; back = false;
+                reset = 0; back = false;
                 dirty = refresh = true;
                 changed_at = GetTickCount64();
             }
