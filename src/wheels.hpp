@@ -313,7 +313,7 @@ inline Patch tire_patch(const Make& m, float radius, int wheel)
     p.size = 1 + (r / .34f - 1) * (1 - eased(.24f, .3f, r) * (1 - eased(.42f, .5f, r)));             // any usual car wheel counts as 1: cars look the same as ever
     return p;
 }
-enum Why { GRIPS, SPINS, LOCKS, SIDEWAYS, SCUFFS, LANDS, BURNOUT_FLAG, WHYS };                          // why a tire smokes or gets hot, for the journal and the tire log
+enum Why { GRIPS, SPINS, LOCKS, SIDEWAYS, SCUFFS, LANDS, BURNOUT_FLAG, WHYS };                          // why a tire smokes or gets hot, for the write_log and the tire log
 struct Slip { float amount = 0, speed = 0; int way = 0; float scuff = 0, rub = 0; int why = GRIPS; void none() { amount = scuff = 0; why = GRIPS; } }; // 0-1; tread over the road in m/s; way: 1 spins forward, -1 backward, 0 not known
 // rot: angles of the wheel's bone, null if not known. vel: of the car at this wheel. burn, gas: only used while the turning cannot be measured.
 // rate: turning speed from the game's own record in rad/s, above 0 rolls forward, null if not known. It is exact, so it goes before what the angles say.

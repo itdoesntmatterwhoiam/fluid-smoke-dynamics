@@ -5,16 +5,25 @@
 #include <string_view>
 
 namespace smoke {
-enum Look { REALISTIC, STRAUSS, OLD_23, OWN, LOOKS };
-inline constexpr const char* LOOK_NAMES[] = {"Realistic", "Strauss Zelnick", "OLD", "Own Settings"};
-inline constexpr const char* LOOK_LABEL = "Smoke Preset";
-inline constexpr const char* LOOK_HELP = "Realistic: the defaults. Strauss Zelnick: big, soft, long smoke. OLD: like version 2.3. Own Settings: your own sliders. A preset fills in the sliders; change one and it becomes Own Settings. Your own values come back when you choose Own Settings. Presets leave performance settings alone. MAX Realism, while on, overrides parts of a preset. Effects that are not perfect yet are off in every preset.";
+enum Look { REALISTIC, STRAUSS, OLD_23, OWN, LOOKS, MIXED = LOOKS };
+inline constexpr const char* LOOK_NAMES[] = {"Realistic", "Strauss Zelnick", "OLD", "Own Settings", "Mixed"}; // Mixed: only shown under All Presets, when the parts differ
+// What the tires throw up. Every part has its own preset, and choosing one never changes the others.
+enum Part { TIRE_PART, DIRT_PART, SAND_PART, SNOW_PART, PARTS };
+inline constexpr const char* PART_LABELS[] = {"Tire Smoke Preset", "Dirt Dust Preset", "Sand Dust Preset", "Snow Preset"};
+inline constexpr const char* PART_KEYS[] = {"SmokePreset", "DirtPreset", "SandPreset", "SnowPreset"}; // in the settings file. The first one is what the only preset was called up to 4.1.11
+inline constexpr const char* PART_HELP[] = {
+    "The look of tire smoke, and of the air it moves in. Realistic: the defaults. Strauss Zelnick: big, soft, long smoke. OLD: the look of version 2.3. Own Settings: your own sliders. Change a slider of this part and it becomes Own Settings.",
+    "The shape and thickness of dust from dirt, gravel and grass. OLD: thick, it moves almost like smoke. The color always comes from the ground. Does not change sand, snow or tire smoke.",
+    "The shape and thickness of dust from sand. OLD: thick, it moves almost like smoke. The color always comes from the ground. Does not change dirt, snow or tire smoke.",
+    "The look of the snow that tires throw up on snow and ice. Does not change dirt, sand or tire smoke."};
+inline constexpr const char* LOOK_LABEL = "All Presets";
+inline constexpr const char* LOOK_HELP = "Sets all four presets below at once. Shows Mixed when they differ. A preset fills in the sliders; your own values come back when you choose Own Settings. Presets leave performance settings alone. MAX Realism, while on, overrides parts of a preset.";
 
 // Every setting has a row. KEEP: no preset touches it, because it is no matter of look or costs speed. A test fails when a setting has no row here.
 //   Realistic         the defaults of the mod (a test compares them)
-//   Strauss Zelnick   presets/Strauss Zelnick.ini. MAX Realism was on there and overrode Brightness (0.1 in the file) with 1 and Light Shafts (1) with 0.
+//   Strauss Zelnick   presets/Strauss Zelnick.ini. MAX Realism was on there and overrode Brightness (0.1 in the file) with 1.
 //                     The table holds what was really seen, so the look is the same without MAX Realism.
-//   OLD               presets/OLD (2.3).ini; what 2.3 did not have is set to how it behaved
+//   OLD               presets/OLD (2.3).ini. It changes the look only: what 2.3 did not have yet stays on
 struct LookRow { const char* key; float v[3]; };
 inline constexpr float KEEP = -1e30f;
 #define KEEP_ {KEEP, KEEP, KEEP}
@@ -23,9 +32,9 @@ inline constexpr LookRow LOOK_TABLE[] = {
     {"TireLog", KEEP_},
     {"RemoveStockSmoke", KEEP_},
     //                        Realistic  Strauss  OLD
-    {"OtherVehicles",           {6,      6,      0}},      // 2.3: only the own car
+    {"OtherVehicles",           {6,      6,      6}},
     {"OtherVehiclesAmount",     {.6f,    1,      .6f}},
-    {"OtherVehiclesDust",       {1,      1,      0}},
+    {"OtherVehiclesDust", KEEP_},
     {"EmissionRate",            {1.5f,   1,      1.5f}},
     {"SmokeOpacity",            {.85f,   .5f,    1.25f}},
     {"SmokeBrightness",         {1,      1,      1}},
@@ -33,15 +42,8 @@ inline constexpr LookRow LOOK_TABLE[] = {
     {"SmokeLayering",           {0,      0,      2}},
     {"BrightestSmoke",          {.6f,    .6f,    .6f}},
     {"ShadowStrength",          {1,      1,      1.2f}},
-    {"GameLighting",            {1,      1,      0}},      // 2.3: one average light for all smoke
     {"MaxRealism", KEEP_},
-    // What is not perfect yet has a switch that is off in every preset. The strengths are what the switches start with.
-    {"LightBeamsOn",            {0,      0,      0}},
-    {"LightBeams",              {1,      1,      1}},
-    {"LightShaftsOn",           {0,      0,      0}},
-    {"LightShafts",             {.5f,    .5f,    .5f}},
-    {"WorldShade",              {0,      0,      0}},
-    {"Underglow",               {1,      1,      0}},
+    {"Underglow",               {1,      1,      1}},
     {"UnderglowShadow",         {1,      1,      1}},
     {"SmokeHeight",             {1,      2,      1}},      // 2.3 had no limit; Medium comes closest beside the real 2.3 (High shoots up in a tower)
     {"DispersionScale",         {3,      3,      1}},
@@ -64,59 +66,65 @@ inline constexpr LookRow LOOK_TABLE[] = {
     {"SmokeStone",              {.7f,    .7f,    1}},
     {"SmokeMetal",              {.35f,   .35f,   1}},
     {"SmokeWood",               {.3f,    .3f,    1}},
-    {"SmokeDirt",               {0,      0,      1}},
-    {"SmokeMud",                {0,      0,      1}},
-    {"SmokeSand",               {0,      0,      1}},
-    {"SmokeGravel",             {0,      0,      1}},
-    {"SmokeGrass",              {0,      0,      1}},
-    {"SmokeSnow",               {0,      0,      1}},
+    {"SmokeDirt", KEEP_},       // tire smoke on loose ground: white smoke there would hide the color of the dust, so no preset sets these six
+    {"SmokeMud", KEEP_},
+    {"SmokeSand", KEEP_},
+    {"SmokeGravel", KEEP_},
+    {"SmokeGrass", KEEP_},
+    {"SmokeSnow", KEEP_},
     {"NoSmokeOnWet",            {1,      1,      0}},
     {"SmokeWetRoad",            {.25f,   .25f,   1}},
-    {"DrivingDust",             {1,      1,      0}},      // 2.3: no dust at all
-    {"DustFromAllTires",        {1,      1,      0}},
-    {"RoadDust",                {0,      0,      0}},
-    {"DirtDustAmount",          {1,      1,      0}},
-    {"DirtDustDensity",         {.4f,    .7f,    .4f}},
+    {"DrivingDust", KEEP_},     // these four and OtherVehiclesDust work on every kind of ground alike, so no single preset may change them
+    {"DustFromAllTires", KEEP_},
+    {"RoadDust", KEEP_},
+    {"DirtDustAmount",          {1,      1,      1}},
+    {"DirtDustDensity",         {.4f,    .7f,    1}},
     {"DirtDustLinger",          {1,      2,      1}},
-    {"SandDustAmount",          {1,      1,      0}},
-    {"SandDustDensity",         {.45f,   .45f,   .45f}},
+    {"SandDustAmount",          {1,      1,      1}},
+    {"SandDustDensity",         {.45f,   .45f,   1}},
     {"SandDustLinger",          {1,      1,      1}},
-    {"GravelDustAmount",        {1,      1,      0}},
-    {"GravelDustDensity",       {.55f,   .55f,   .55f}},
+    {"SandDustWeight",          {1,      1,      .4f}},
+    {"SandColor", KEEP_},
+    {"SnowSprayAmount",         {1,      1.5f,   1}},
+    {"SnowSprayThickness",      {.9f,    .6f,    1.2f}},
+    {"SnowSprayLinger",         {1,      2,      1.5f}},
+    {"GravelDustAmount",        {1,      1,      1}},
+    {"GravelDustDensity",       {.55f,   .55f,   1}},
     {"GravelDustLinger",        {1,      1,      1}},
-    {"GrassDustAmount",         {1,      3,      0}},
-    {"GrassDustDensity",        {.4f,    .4f,    .4f}},
+    {"GrassDustAmount",         {1,      3,      1}},
+    {"GrassDustDensity",        {.4f,    .4f,    1}},
     {"GrassDustLinger",         {1,      1,      1}},
-    {"DustWeight",              {1,      1,      0}},
-    {"GroundTint",              {3,      6,      0}},
-    {"ColorFromTracks",         {1,      1,      0}},
-    {"SoilUnderGrass",          {1,      1,      0}},
+    {"DustWeight",              {1,      1,      .4f}},
+    {"GroundTint", KEEP_},      // the color comes from the ground itself: presets set only shape, amount and thickness
+    {"ColorFromTracks", KEEP_},
+    {"SoilUnderGrass", KEEP_},
     {"SmokeQuality", KEEP_},    // speed
     {"QualityDropOff", KEEP_},  // speed
     {"TrailLinger",             {1,      1,      .3f}},    // 2.3 smoke did not linger; .3 covers as much of the picture after 20 s as the real 2.3
     {"MaximumLifetime",         {600,    600,    600}},
-    {"HotTrackSmoke",           {1,      1,      0}},
+    {"HotTrackSmoke",           {1,      1,      1}},
     {"HotTrackSeconds",         {8,      8,      8}},
-    {"SessionHaze",             {1,      3.5f,   0}},
+    {"SessionHaze",             {1,      3.5f,   1}},
     {"SessionHazeMinutes",      {5,      5,      5}},
-    {"TireHeat",                {1,      0,      0}},
+    {"TireHeat",                {1,      0,      1}},
     {"WarmUpSeconds",           {1.8f,   1.8f,   1.8f}},
     {"SimulationSpeed",         {1,      1,      1}},
     {"Gravity",                 {1,      1.5f,   1}},
     {"Buoyancy",                {1.1f,   1.1f,   1.1f}},
     {"TireRoll",                {1,      1,      1}},
-    {"GroundRoll",              {1,      1,      0}},
+    {"GroundRoll",              {1,      1,      1}},
     {"BurnoutJet",              {6.5f,   10,     6.5f}},
-    {"CarWake",                 {1,      3,      0}},
-    {"WeatherWind",             {1,      1,      0}},
+    {"CarWake",                 {1,      3,      1}},
+    {"WeatherWind",             {1,      1,      1}},
     {"WindX", KEEP_},           // set by hand
     {"WindY", KEEP_},
     {"PerformancePreset", KEEP_},
     {"Resolution", KEEP_},
     {"RenderDistance", KEEP_},
     {"CloseUpDetail", KEEP_},   // speed
-    {"MeasuredCarShape",        {1,      1,      0}},
-    {"SmokeHitsWalls",          {1,      1,      0}},
+    {"MeasuredCarShape",        {1,      1,      1}},
+    {"FindWallsAndCeilings", KEEP_}, // the way out if the search has a fault: only the player switches it
+    {"SmokeHitsWalls",          {1,      1,      1}},
     {"FineRaySteps", KEEP_},
     {"FarStepScale", KEEP_},
     {"LightRayLength", KEEP_},
@@ -148,21 +156,20 @@ inline constexpr LookRow LOOK_TABLE[] = {
     {"DetailStrength",          {1,      1,      1}},
     {"SurfaceSoftness",         {.16f,   .16f,   .16f}},
     {"WorldLight",              {1,      1,      1}},
-    {"Reflections",             {1,      1,      0}},
-    {"SceneLight",              {8.5f,   8.5f,   8.5f}},
-    {"SceneColor",              {.3f,    .3f,    .3f}},
+    {"Reflections",             {1,      1,      1}},
     {"TintRed",                 {1,      1,      1}},
     {"TintGreen",               {1,      1,      1}},
     {"TintBlue",                {1,      1,      1}},
-    {"LightX",                  {-.4f,   -.4f,   -.4f}},
-    {"LightY",                  {-.3f,   -.3f,   -.3f}},
-    {"LightZ",                  {.85f,   .85f,   .85f}},
     {"OldSmokeQuality", KEEP_}, // speed
     {"GpuBudget", KEEP_},
     {"SleepSeconds", KEEP_},    // when the simulation stops
     {"AfterDLSS", KEEP_},       // how it is connected
-    {"SmoothGradients",         {1,      1,      0}},
+    {"SmoothGradients",         {1,      1,      1}},
     {"Debug", KEEP_},
+    {"SunAndMoon", KEEP_},
+    {"SunAndMoonStrength", KEEP_},
+    {"SunShaftFade", KEEP_},
+    {"GameLamps", KEEP_},
     {"ShowCeilings", KEEP_},
 };
 #undef KEEP_
@@ -177,88 +184,116 @@ inline const LookRow* look_row(size_t i)
     return at[i];
 }
 inline bool is_look(size_t i) { const auto* r = look_row(i); return r && r->v[0] != KEEP; } // does a preset set it?
+inline Part part_of(size_t i)
+{
+    const std::string_view k = SETTINGS[i].key;
+    if (k.starts_with("Snow")) return SNOW_PART;
+    if (k.starts_with("Sand")) return SAND_PART;
+    for (auto p : {"Dirt", "Gravel", "Grass", "DustWeight", "GroundTint", "SoilUnderGrass"}) if (k.starts_with(p)) return DIRT_PART;
+    return TIRE_PART;
+}
+inline bool in_part(size_t i, int p) { return is_look(i) && part_of(i) == p; }
 
-// The sliders as they stand, which look is chosen, and the player's own values while a preset has replaced them.
+// The sliders as they stand, which look each part has, and the player's own values while a preset has replaced them.
 struct Looks {
     Values now = from({}), own{}, earlier{};
-    int look = REALISTIC;
-    bool has_own = false, has_earlier = false; // earlier: own values that a changed slider or Restore Defaults replaced
+    std::array<int, PARTS> look{};                          // REALISTIC
+    std::array<bool, PARTS> has_own{}, has_earlier{};       // earlier: own values that a changed slider or Restore Defaults replaced
 
-    static void take(Values& to, const Values& v) { for (size_t i = 0; i < SETTING_COUNT; i++) if (is_look(i)) to[i] = v[i]; }
-    static bool same(const Values& a, const Values& b) { for (size_t i = 0; i < SETTING_COUNT; i++) if (is_look(i) && !alike(a[i], b[i])) return false; return true; }
-    static Values with(Values v, int k) { for (size_t i = 0; i < SETTING_COUNT; i++) if (is_look(i)) v[i] = fit(SETTINGS[i], look_row(i)->v[k]); return v; }
-    bool is(int k) const { return same(now, with(now, k)); }
-    int matching() const { for (int k = 0; k < OWN; k++) if (is(k)) return k; return OWN; }
+    static void take(Values& to, const Values& v, int p) { for (size_t i = 0; i < SETTING_COUNT; i++) if (in_part(i, p)) to[i] = v[i]; }
+    static bool same(const Values& a, const Values& b, int p) { for (size_t i = 0; i < SETTING_COUNT; i++) if (in_part(i, p) && !alike(a[i], b[i])) return false; return true; }
+    static bool same(const Values& a, const Values& b) { for (int p = 0; p < PARTS; p++) if (!same(a, b, p)) return false; return true; }
+    static Values with(Values v, int k, int p) { for (size_t i = 0; i < SETTING_COUNT; i++) if (in_part(i, p)) v[i] = fit(SETTINGS[i], look_row(i)->v[k]); return v; }
+    static Values with(Values v, int k) { for (int p = 0; p < PARTS; p++) v = with(v, k, p); return v; }
+    bool is(int k, int p) const { return same(now, with(now, k, p), p); }
+    int matching(int p) const { for (int k = 0; k < OWN; k++) if (is(k, p)) return k; return OWN; }
+    int all() const { for (int k : look) if (k != look[0]) return MIXED; return look[0]; }
 
-    void choose(int k)
+    void choose(int k, int p)
     {
-        if (k < 0 || k >= LOOKS || k == look) return;
-        if (look == OWN || !has_own) { own = now; has_own = true; } // also what was there before the very first preset
-        if (k != OWN) now = with(now, k);
-        else if (has_own) { take(now, own); has_own = false; }
-        look = k;
+        if (k < 0 || k >= LOOKS || k == look[p]) return;
+        if (look[p] == OWN || !has_own[p]) { take(own, now, p); has_own[p] = true; } // also what was there before the very first preset
+        if (k != OWN) now = with(now, k, p);
+        else { take(now, own, p); has_own[p] = false; }
+        look[p] = k;
     }
+    void choose(int k) { for (int p = 0; p < PARTS; p++) choose(k, p); } // all parts at once. MIXED is no choice and changes nothing
     // A slider was moved. True when that turned a preset into Own Settings.
     bool change(size_t i, float v)
     {
         v = fit(SETTINGS[i], v);
         if (alike(now[i], v)) return false;
         now[i] = v;
-        if (look == OWN || !is_look(i)) return false;
-        become_own();
+        if (!is_look(i) || look[part_of(i)] == OWN) return false;
+        become_own(part_of(i));
         return true;
     }
     void restore(unsigned pages)
     {
         const Values before = now, d = from({});
         for (size_t i = 0; i < SETTING_COUNT; i++) if (pages >> SETTINGS[i].page & 1) now[i] = d[i];
-        if (is(REALISTIC)) {
-            if (look == OWN && !same(before, now)) { own = before; has_own = true; }
-            look = REALISTIC;
-        } else if (look != OWN) { if (!is(look)) become_own(); }
-        else if (!same(before, now)) { earlier = before; has_earlier = true; }
+        for (int p = 0; p < PARTS; p++) {
+            const bool changed = !same(before, now, p);
+            if (is(REALISTIC, p)) {
+                if (look[p] == OWN && changed) { take(own, before, p); has_own[p] = true; }
+                look[p] = REALISTIC;
+            } else if (look[p] != OWN) { if (!is(look[p], p)) become_own(p); }
+            else if (changed) { take(earlier, before, p); has_earlier[p] = true; }
+        }
     }
-    // Swaps the own values with those they replaced.
+    // Swaps the own values with those they replaced. A part in a preset is left alone: its own values wait under Own Settings.
     bool bring_back()
     {
-        if (!has_earlier) return false;
-        const Values was = look != OWN && has_own ? own : now;
-        take(now, earlier); earlier = was; look = OWN; has_own = false;
-        return true;
+        bool any = false;
+        for (int p = 0; p < PARTS; p++) if (has_earlier[p] && (look[p] == OWN || !has_own[p])) {
+            const Values was = now;
+            take(now, earlier, p); take(earlier, was, p); look[p] = OWN; any = true;
+        }
+        return any;
     }
     // Lines for the settings file, after the settings themselves.
     void write(std::ostream& f) const
     {
-        f << "\n; --- Smoke Preset. Choose it in the menu.\nSmokePreset = " << look + 1 << " ; 1 Realistic, 2 Strauss Zelnick, 3 OLD, 4 Own Settings\n";
-        const auto set = [&](const char* name, const Values& v) { for (size_t i = 0; i < SETTING_COUNT; i++) if (is_look(i)) { char b[96]; snprintf(b, sizeof b, "%s.%s = %.6g\n", name, SETTINGS[i].key, v[i]); f << b; } };
-        if (look != OWN && has_own) { f << "; Your own values. They come back when you choose Own Settings.\n"; set("Own", own); }
-        if (has_earlier) { f << "; Own values from before. Bring Back Earlier Own Settings swaps them in.\n"; set("Earlier", earlier); }
+        f << "\n; --- Presets. Choose them in the menu. 1 Realistic, 2 Strauss Zelnick, 3 OLD, 4 Own Settings\n";
+        for (int p = 0; p < PARTS; p++) f << PART_KEYS[p] << " = " << look[p] + 1 << " ; " << PART_LABELS[p] << "\n";
+        const auto set = [&](const char* name, const char* note, const Values& v, auto&& wanted) { bool said = false; for (size_t i = 0; i < SETTING_COUNT; i++) if (is_look(i) && wanted(part_of(i))) { if (!said) f << note; said = true; char b[96]; snprintf(b, sizeof b, "%s.%s = %.6g\n", name, SETTINGS[i].key, v[i]); f << b; } };
+        set("Own", "; Your own values. They come back when you choose Own Settings.\n", own, [&](int p) { return look[p] != OWN && has_own[p]; });
+        set("Earlier", "; Own values from before. Bring Back Earlier Own Settings swaps them in.\n", earlier, [&](int p) { return bool(has_earlier[p]); });
     }
-    // text: the whole settings file. A file from before 4.1.4 has no preset: the player's values stay, and get a preset's name only if they are the same.
+    // text: the whole settings file. The values always stay as they are; a part gets a preset's name only if its values are the same.
+    // Up to 4.1.11 there was one preset for everything, before 4.1.4 none.
     static Looks read(const std::string& text, bool* before_3 = nullptr)
     {
         Looks l; std::istringstream a(text); l.now = from(parse_ini(a, before_3)); l.own = l.earlier = l.now;
-        std::istringstream in(text); int told = 0;
+        std::istringstream in(text); int told[PARTS]{}; std::array<bool, SETTING_COUNT> seen[2]{};
         for (std::string line; std::getline(in, line);) {
             if (auto c = line.find_first_of(";#"); c != line.npos) line.resize(c);
             const auto eq = line.find('='); if (eq == line.npos) continue;
             std::string key = line.substr(0, eq); std::erase_if(key, [](unsigned char x) { return std::isspace(x); });
             const std::string value = line.substr(eq + 1); char* end; const float v = std::strtof(value.c_str(), &end); if (end == value.c_str() || !std::isfinite(v)) continue;
-            if (key == "SmokePreset") told = int(std::clamp(v, 0.f, 99.f));
+            for (int p = 0; p < PARTS; p++) if (key == PART_KEYS[p]) told[p] = int(std::clamp(v, 0.f, 99.f));
             for (int k = 0; k < 2; k++) if (const std::string_view p = k ? "Earlier." : "Own."; key.starts_with(p))
-                for (size_t i = 0; i < SETTING_COUNT; i++) if (is_look(i) && key.compare(p.size(), key.npos, SETTINGS[i].key) == 0) { (k ? l.earlier : l.own)[i] = fit(SETTINGS[i], v); (k ? l.has_earlier : l.has_own) = true; }
+                for (size_t i = 0; i < SETTING_COUNT; i++) if (is_look(i) && key.compare(p.size(), key.npos, SETTINGS[i].key) == 0) { (k ? l.earlier : l.own)[i] = fit(SETTINGS[i], v); seen[k][i] = true; (k ? l.has_earlier : l.has_own)[part_of(i)] = true; }
         }
-        // The own and earlier values of a file from before this version, see parse_ini.
-        if (text.find("\nWorldShade") == std::string::npos) for (Values* v : {&l.own, &l.earlier}) for (size_t i = 0; i < SETTING_COUNT; i++) if (const std::string_view k = SETTINGS[i].key; (k == "LightBeams" || k == "LightShafts") && (*v)[i] <= 0) (*v)[i] = look_row(i)->v[REALISTIC];
-        if (told < 1 || told > LOOKS) l.look = l.matching();
-        else if (told - 1 == OWN) l.look = OWN;
-        else if (l.is(told - 1)) l.look = told - 1;
-        else { l.look = told - 1; l.become_own(); } // edited by hand
-        if (l.look == OWN) l.has_own = false;
+        for (size_t i = 0; i < SETTING_COUNT; i++) if (const char* from_ = came_from(SETTINGS[i].key))
+            for (size_t j = 0; j < SETTING_COUNT; j++) if (!strcmp(SETTINGS[j].key, from_)) for (int k = 0; k < 2; k++) if (!seen[k][i] && seen[k][j]) (k ? l.earlier : l.own)[i] = (k ? l.earlier : l.own)[j];
+        const bool one = !told[DIRT_PART] && !told[SAND_PART] && !told[SNOW_PART];
+        // The OLD of up to 4.1.11 switched off what now belongs to every ground. That part of it goes back to the player's own; its other values stay, so nothing looks different until a preset is chosen.
+        if (one && told[0] - 1 == OLD_23) for (const char* k : {"DrivingDust", "DustFromAllTires", "RoadDust", "ColorFromTracks", "OtherVehiclesDust"}) for (size_t i = 0; i < SETTING_COUNT; i++) if (!strcmp(SETTINGS[i].key, k)) { const auto at = text.find(std::string("\nOwn.") + k + " = "); l.now[i] = at == text.npos ? from({})[i] : fit(SETTINGS[i], std::strtof(text.c_str() + at + strlen(k) + 8, nullptr)); }
+        // Up to 4.1.13 presets also set the color of dust and the tire smoke on loose ground. OLD took nearly all color out of it: that goes back to the player's own.
+        for (const char* k : {"SmokeDirt", "SmokeMud", "SmokeSand", "SmokeGravel", "SmokeGrass", "SmokeSnow", "GroundTint", "SandColor", "SoilUnderGrass"}) for (size_t i = 0; i < SETTING_COUNT; i++) if (!strcmp(SETTINGS[i].key, k))
+            if (const auto at = text.find(std::string("\nOwn.") + k + " = "); at != text.npos && (one ? told[0] : told[part_of(i)]) - 1 == OLD_23) l.now[i] = fit(SETTINGS[i], std::strtof(text.c_str() + at + strlen(k) + 8, nullptr));
+        for (int p = 0; p < PARTS; p++) {
+            const int t = (one ? told[0] : told[p]) - 1;
+            if (t < 0 || t >= LOOKS) l.look[p] = p && l.look[0] < OWN && l.is(l.look[0], p) ? l.look[0] : l.matching(p); // two presets can be the same for one part: then the one of the tire smoke
+            else if (t == OWN) l.look[p] = OWN;
+            else if (l.look[p] = t; !l.is(t, p)) { if (one && p == SNOW_PART) l.look[p] = l.matching(p); /* the file knows no snow yet */ else l.become_own(p); } // edited by hand, or a preset that has changed since
+            if (l.look[p] == OWN) l.has_own[p] = false;
+        }
         return l;
     }
 private:
-    void become_own() { if (has_own && !same(own, now)) { earlier = own; has_earlier = true; } has_own = false; look = OWN; }
+    void become_own(int p) { if (has_own[p] && !same(own, now, p)) { take(earlier, own, p); has_earlier[p] = true; } has_own[p] = false; look[p] = OWN; }
 };
 
 // The whole settings file.
