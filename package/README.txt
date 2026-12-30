@@ -85,8 +85,9 @@ Open the VISE menu and go to Extensions & Custom Menus:
   Dust and Snow, Light, Other Vehicles.
 - Fluid Smoke Dynamics - Advanced: everything else. Performance, Smoke Shape and Layers,
   Lifetime and Haze, Smoke by Surface, Dust Details, Tires, Wind and Motion, Light
-  Details, Walls and Car, Experimental, Troubleshooting, Little Effect.
-  "Experimental" can cause trouble. "Little Effect" hardly changes the smoke.
+  Details, Walls and Car, Troubleshooting.
+  A description that starts with EXPERIMENTAL: the setting can cause trouble.
+  LITTLE EFFECT: it hardly changes the smoke.
 Some of the settings, on either page:
   "Smoke Height": Low stays under a foot. Medium (default) reaches about the
   roof of the car. High goes well above it. Uncapped lets it rise as far as its
