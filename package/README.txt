@@ -63,7 +63,7 @@ UNINSTALL: UNINSTALL.bat (or delete "Fluid Smoke Dynamics.*" and
 
 SETTINGS
 --------
-Presets, at the top of the Simple page, set the look. Tire Smoke, Dirt Dust (with
+Presets, on the Simple page under Main, set the look. Tire Smoke, Dirt Dust (with
 gravel and grass), Sand Dust and Snow each have their own, and changing one never
 changes the others. "All Presets" sets all four at once and shows "Mixed" when
 they differ.
@@ -77,13 +77,17 @@ A preset fills in the sliders. Change one and that preset becomes Own Settings. 
 values are kept and come back when you choose Own Settings, also after a restart.
 "Bring Back Earlier Own Settings" returns the ones that a slider changed inside a
 preset, or "Restore Defaults", replaced. Presets change only the look, not on/off,
-hiding the game's smoke, wind set by hand or anything under Performance.
+hiding the game's smoke, wind set by hand or the performance settings.
 "MAX Realism", while on, overrides parts of a preset.
 
 Open the VISE menu and go to Extensions & Custom Menus:
-- Fluid Smoke Dynamics - Simple: the main settings. On/off, amount on asphalt, opacity, brightness,
-  height, dispersion, quality and its drop-off, duration, gravity, simulation
-  speed, wind, performance.
+- Fluid Smoke Dynamics - Simple: what most players change. Main, Presets, Smoke Look,
+  Dust and Snow, Light, Other Vehicles.
+- Fluid Smoke Dynamics - Advanced: everything else. Performance, Smoke Shape and Layers,
+  Lifetime and Haze, Smoke by Surface, Dust Details, Tires, Wind and Motion, Light
+  Details, Walls and Car, Experimental, Troubleshooting, Little Effect.
+  "Experimental" can cause trouble. "Little Effect" hardly changes the smoke.
+Some of the settings, on either page:
   "Smoke Height": Low stays under a foot. Medium (default) reaches about the
   roof of the car. High goes well above it. Uncapped lets it rise as far as its
   heat and the wind take it. "Height Fine-Tune" is on the Advanced page.
@@ -119,7 +123,7 @@ Open the VISE menu and go to Extensions & Custom Menus:
   air, inside a building. Outside there is none: smoke thins out and is gone.
   "Maximum Lifetime": the most seconds smoke, dust or haze can stay. At 600, haze
   indoors follows Session Haze Time alone.
-  "Ground" sliders: smoke on each kind of ground, as a share of asphalt. Rain
+  "Smoke by Surface": smoke on each kind of ground, as a share of asphalt. Rain
   uses the Wet Roads share and turns loose ground to mud; snowy weather uses the
   Snow share everywhere.
   "Tire Whirlpool": how strongly a spinning tire whirls the smoke around it. Best
@@ -128,11 +132,11 @@ Open the VISE menu and go to Extensions & Custom Menus:
   Off: "Smoke on Wet Roads" sets how much is left.
   "Other Vehicles That Smoke": how many other vehicles can smoke at once, nearest
   first, up to about 65 m away. 0 is only your own.
-  "Dust": amount, density and linger (how long it hangs in the air) for dirt,
+  Dust sliders: amount, density and linger (how long it hangs in the air) for dirt,
   sand, gravel and grass, each on its own.
   "Dust Weight": how much the kind of ground decides how dust moves. Sand has its
   own: "Sand Dust Weight". "Sand Color in Dust": how strongly sand colors its dust.
-  "Snow": the spray that tires throw up on snow and ice, and only there. Amount,
+  Snow sliders: the spray that tires throw up on snow and ice, and only there. Amount,
   thickness and linger. It is white, heavy and falls back quickly.
   Sliders for the whole cloud, such as Opacity, also act on dust and snow.
   "Dust From Paved Roads": faint dust from dry asphalt and the like. 0 is none.
@@ -152,8 +156,6 @@ Open the VISE menu and go to Extensions & Custom Menus:
   "Simulation Speed": 1 is real time, 0.25 is slow motion, up to 3.
   "Use Game Lighting" turns the new lighting on or off. "MAX Realism" sets
   everything for realism; your own values come back when you turn it off.
-- Fluid Smoke Dynamics - Advanced: fine tuning. Emission, tires and car, air movement,
-  detail, light and color, game lighting, rendering.
 Changes are saved by themselves. Each page ends with "Restore Defaults", which
 resets that page to Realistic only.
 
@@ -171,17 +173,17 @@ High 5.9, Medium 5.0, Low 4.5, Very Low 3.7 ms. Slower cards take longer.
 It sleeps 20 s after the last smoke is gone, or once the tracks have cooled.
 Above "GPU Budget" the smoke lowers its own quality.
 
-SLOWER GRAPHICS CARD? On the Simple page, under Performance:
-- "Performance Preset": High, Medium, Low or Very Low. Start with Low and go up.
-  A preset sets everything below; your own values come back with Own Settings.
-- Or choose Own Settings and try, most useful first:
+SLOWER GRAPHICS CARD?
+- "Performance Preset", on the Simple page under Main: High, Medium, Low or Very Low. Start with Low and go up.
+  A preset sets the sliders below; your own values come back with Own Settings.
+- Or choose Own Settings and try, on the Advanced page, most useful first:
   "Smoke Resolution": size of the smoke image. 0.5 is a good start.
   "Smoke Ray Steps": steps through nearby smoke. Try 48.
   "Distant Step Size": steps through distant smoke. Try 2.
   "View Distance": how far away smoke is drawn, in meters.
   "Light Ray Length": how far light is followed through the smoke, in meters.
   "Light Ray Detail": how finely light is followed.
-- Still too slow: lower "Pressure Steps" on the Advanced page.
+- Still too slow: lower "Pressure Steps", also there.
 
 LIMITS
 ------
