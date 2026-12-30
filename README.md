@@ -53,7 +53,7 @@ Every cloud is simulated in 3D. Based on **Volumetric Drift Smoke 2.3 by robin00
 
 **Beach shenanigans.** Tear across dry sand and drag a sandy cloud behind you that slowly settles. Donuts kick up even more.
 
-**Night meets.** What headlights and street lamps light up on the road and walls shines back on the smoke. On a clear night outside the city, the moon lights it too. **Lamps From The Game** on the Advanced page, under Experimental, lets the lamps themselves light the smoke. It is experimental and off by default, because it can flicker.
+**Night meets.** What headlights and street lamps light up on the road and walls shines back on the smoke. On a clear night outside the city, the moon lights it too. **Lamps From The Game** on the Advanced page lets the lamps themselves light the smoke. It is experimental and off by default, because it can flicker.
 
 **Snow.** Spin the tires on snow or ice and they throw up white, heavy spray that falls back down quickly.
 

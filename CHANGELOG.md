@@ -2,7 +2,7 @@
 
 ## 4.1.15
 
-- The menu is reorganized. The Simple page holds what most players change: Main, Presets, Smoke Look, Dust and Snow, Light, Other Vehicles. Everything else is on the Advanced page. Settings that can cause trouble are under Experimental, settings that hardly change the smoke are last, under Little Effect.
+- The menu is reorganized. The Simple page holds what most players change: Main, Presets, Smoke Look, Dust and Snow, Light, Other Vehicles. Everything else is on the Advanced page. Settings that can cause trouble say EXPERIMENTAL in their description, settings that hardly change the smoke say LITTLE EFFECT.
 - No setting was added, removed or renamed, and saved settings are kept. The smoke looks the same as in 4.1.14.
 - "Restore Defaults" still resets only its own page, so it now covers the settings that moved to that page.
 
