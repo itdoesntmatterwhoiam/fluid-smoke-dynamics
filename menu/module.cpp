@@ -175,8 +175,8 @@ void attach(const MenuExt* e)
 {
     static const char* const id[] = {"fluid_smoke_simple", "fluid_smoke_advanced"};
     static const char* const title[] = {"Fluid Smoke Dynamics - Simple", "Fluid Smoke Dynamics - Advanced"};
-    static const char* const help[] = {"The main settings: look, realism, height, dispersion, quality, duration, gravity, speed, wind and performance.",
-                                       "Fine tuning: emission, tires, air movement, detail, light and rendering."};
+    static const char* const help[] = {"The main settings: on/off, performance preset, look presets, smoke look, dust and snow, light and other vehicles.",
+                                       "Everything else: performance, smoke shape, lifetime, surfaces, dust, tires, wind, light, walls and troubleshooting."};
     Values v;
     std::array<int, PARTS> look;
     int all;
@@ -186,15 +186,16 @@ void attach(const MenuExt* e)
     for (size_t p = 0; p < PAGES; p++) {
         pages[p] = 0;
         ok = ok && e->register_submenu(id[p], title[p], help[p], &pages[p]) == VISE_OK;
-        if (p == SIMPLE) {
+        const auto presets = [&] { // the second group of the Simple page
             ok = ok && e->register_header(id[p], "Presets", &h) == VISE_OK && e->register_list(id[p], LOOK_LABEL, LOOK_HELP, LOOK_NAMES, LOOKS + 1, all, on_all, nullptr, &all_row) == VISE_OK;
             for (int k = 0; k < PARTS; k++) ok = ok && e->register_list(id[p], PART_LABELS[k], PART_HELP[k], LOOK_NAMES, LOOKS, look[k], on_part, (void*)size_t(k), &part_rows[k]) == VISE_OK;
-        }
+        };
         const char* group = "";
         for (size_t i = 0; ok && i < COUNT; i++) {
             const Setting& s = SETTINGS[i];
             if (s.page != Page(p)) continue;
-            if (strcmp(group, s.group)) ok = e->register_header(id[p], group = s.group, &h) == VISE_OK;
+            if (p == SIMPLE && !strcmp(group, "Main") && strcmp(group, s.group)) presets();
+            if (strcmp(group, s.group)) ok = ok && e->register_header(id[p], group = s.group, &h) == VISE_OK;
             ok = ok && (s.flag ? e->register_toggle(id[p], s.label, s.help, v[i] > .5f, on_toggle, (void*)i, &rows[i])
                         : s.names ? e->register_list(id[p], s.label, s.help, s.names, uint32_t(s.hi) + 1, int32_t(v[i]), on_list, (void*)i, &rows[i])
                                     : e->register_float(id[p], s.label, s.help, v[i], s.lo, s.hi, s.step, on_float, (void*)i, &rows[i])) == VISE_OK;
