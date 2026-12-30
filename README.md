@@ -1,4 +1,4 @@
-# Fluid Smoke Dynamics 4.1.14
+# Fluid Smoke Dynamics 4.1.15
 
 **Built on and for Vodka.**
 
@@ -53,7 +53,7 @@ Every cloud is simulated in 3D. Based on **Volumetric Drift Smoke 2.3 by robin00
 
 **Beach shenanigans.** Tear across dry sand and drag a sandy cloud behind you that slowly settles. Donuts kick up even more.
 
-**Night meets.** What headlights and street lamps light up on the road and walls shines back on the smoke. On a clear night outside the city, the moon lights it too. **Lamps From The Game** on the Simple page lets the lamps themselves light the smoke. It is experimental and off by default, because it can flicker.
+**Night meets.** What headlights and street lamps light up on the road and walls shines back on the smoke. On a clear night outside the city, the moon lights it too. **Lamps From The Game** on the Advanced page, under Experimental, lets the lamps themselves light the smoke. It is experimental and off by default, because it can flicker.
 
 **Snow.** Spin the tires on snow or ice and they throw up white, heavy spray that falls back down quickly.
 
@@ -73,7 +73,7 @@ Every cloud is simulated in 3D. Based on **Volumetric Drift Smoke 2.3 by robin00
 
 ## Compared with the original
 
-| | Original 2.3 | Fluid Smoke Dynamics 4.1.14 |
+| | Original 2.3 | Fluid Smoke Dynamics 4.1.15 |
 |---|---|---|
 | Who makes smoke | Your car, rear tires | Your car and up to 16 others, from the tires that skid |
 | Size of the plume | The same for every tire | Follows the size of the tire |
@@ -105,7 +105,7 @@ Every cloud is simulated in 3D. Based on **Volumetric Drift Smoke 2.3 by robin00
 
 **Install by hand**
 1. Close the game.
-2. Download `Fluid_Smoke_Dynamics_4.1.14_files_only.zip` from Releases and unpack it.
+2. Download `Fluid_Smoke_Dynamics_4.1.15_files_only.zip` from Releases and unpack it.
 3. Place both `.asi` files in your VISE plugins folder: `Vodka\bin\plugins`.
 4. Optional, for the recommended settings: put `Fluid Smoke Dynamics.ini` in the same folder. It replaces your own settings if you have any.
 5. Start the game.
@@ -125,7 +125,7 @@ The settings are in the VISE menu, under Extensions & Custom Menus. Game running
 - The game's own tire smoke is hidden for every car. You can turn that off.
 
 ## Build it yourself
-The source of 4.1.14 is in `Fluid_Smoke_Dynamics_4.1.14_source.zip` under Releases. You need Visual Studio with C++, the Windows SDK, and a copy of the VISE source, which is not included. Put that copy in a folder named `vise` here, then run `build.bat`. `test.bat` runs the tests outside the game.
+The source of 4.1.15 is in `Fluid_Smoke_Dynamics_4.1.15_source.zip` under Releases. You need Visual Studio with C++, the Windows SDK, and a copy of the VISE source, which is not included. Put that copy in a folder named `vise` here, then run `build.bat`. `test.bat` runs the tests outside the game.
 
 ## Credits
 - **robin00795**: the original mod, including the 3D smoke simulation, the connection to DLSS and hiding the game's own tire smoke
